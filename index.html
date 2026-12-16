@@ -679,6 +679,15 @@
               <input type="range" id="flat-tol" min="5" max="150" step="1" value="48" class="w-full" />
             </div>
                 </div>
+            <div id="flat-keep-white-box">
+              <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+                <div>
+                  <span class="text-xs font-semibold text-slate-200">Weiße Flächen mitdrucken</span>
+                  <span class="block text-[10px] text-slate-400">Aus: Papierweiß im Bild bekommt keine eigene Farbe, so bleiben alle Farben für dein Motiv</span>
+                </div>
+                <input type="checkbox" id="flat-keep-white" checked class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+              </label>
+            </div>
               </div>
               <div id="flat-tone-box" class="space-y-3.5">
             <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
@@ -1368,6 +1377,7 @@
         mode: 'cutout',   // 'cutout' (Motiv mit Farben) | 'tone' (Hell / Dunkel)
         colors: 3,
         removeBg: true,
+        keepWhite: true,
         tol: 48,
         thr: 128,
         invert: false,
@@ -2138,20 +2148,25 @@
      * Die Palette wird nur aus Pixeln in einfarbigen Bereichen bestimmt (weiche Kanten mit Mischfarben
      * würden sie verziehen); danach bekommt jedes Pixel die nächste Palettenfarbe.
      */
-    function kmeansLabels(idx, rgba, k, w) {
+    function kmeansLabels(idx, rgba, k, w, skip) {
       const m = idx.length;
       if (k === 1 || m === 0) return new Uint8Array(m);
       const total = rgba.length / 4;
       const L1 = (p, q) => Math.abs(rgba[p * 4] - rgba[q * 4]) + Math.abs(rgba[p * 4 + 1] - rgba[q * 4 + 1]) + Math.abs(rgba[p * 4 + 2] - rgba[q * 4 + 2]);
       const flat = [];
-      for (let j = 0; j < m; j++) {
-        const p = idx[j];
+      let base = idx;
+      if (skip) {
+        const kept = Array.from(idx).filter(p => !skip[p]);
+        if (kept.length >= Math.max(30, 0.05 * m)) base = kept;
+      }
+      for (let j = 0; j < base.length; j++) {
+        const p = base[j];
         const x = p % w;
         if ((x > 0 && L1(p, p - 1) > 36) || (x < w - 1 && L1(p, p + 1) > 36) ||
             (p >= w && L1(p, p - w) > 36) || (p + w < total && L1(p, p + w) > 36)) continue;
         flat.push(p);
       }
-      const train = flat.length >= Math.max(30, 0.15 * m) ? flat : Array.from(idx);
+      const train = flat.length >= Math.max(30, 0.15 * m) ? flat : Array.from(base);
       const n = train.length;
 
       // Startfarben: häufige Farben (grobe Farbtöpfe), dann jeweils die am weitesten entfernte
@@ -2227,6 +2242,7 @@
       const n = w * h;
       const k = Math.max(1, Math.min(4, Math.round(o.colors)));
       const labels = new Int8Array(n).fill(-1);
+      let skip = null;
       const alphaOf = i => rgba[i * 4 + 3];
       const lumOf = i => 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2];
 
@@ -2259,37 +2275,64 @@
             };
             const bg = [med(0), med(1), med(2)];
             const dist = i => Math.hypot(rgba[i * 4] - bg[0], rgba[i * 4 + 1] - bg[1], rgba[i * 4 + 2] - bg[2]);
+            // Papier auf Fotos hat Licht- und Schattenverläufe: Neben der festen Toleranz gilt
+            // "papierartig" (hell, kaum farbig), wenn sich der Nachbarpixel nur langsam ändert.
+            const bgLum = 0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2];
+            const chromaTol = Math.max(14, o.tol * 0.6);
+            const stepTol = Math.max(10, o.tol * 0.3);
+            const paperLike = (i, minLumFactor) => {
+              const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
+              const L = 0.299 * r + 0.587 * g + 0.114 * b;
+              if (L < bgLum * minLumFactor) return false;
+              return Math.hypot(r - L - (bg[0] - bgLum), g - L - (bg[1] - bgLum), b - L - (bg[2] - bgLum)) <= chromaTol;
+            };
             const seen = new Uint8Array(n);
             const stack = [];
-            const tryPush = i => {
-              if (!seen[i] && fg[i] && dist(i) <= o.tol) { seen[i] = 1; stack.push(i); }
+            const tryPush = (i, from) => {
+              if (seen[i] || !fg[i]) return;
+              let accept = dist(i) <= o.tol;
+              if (!accept && paperLike(i, 0.5)) {
+                accept = from < 0 || Math.hypot(rgba[i * 4] - rgba[from * 4], rgba[i * 4 + 1] - rgba[from * 4 + 1],
+                  rgba[i * 4 + 2] - rgba[from * 4 + 2]) <= stepTol;
+              }
+              if (accept) { seen[i] = 1; stack.push(i); }
             };
-            solid.forEach(tryPush);
+            solid.forEach(i => tryPush(i, -1));
             while (stack.length) {
               const i = stack.pop();
               fg[i] = 0;
               const x = i % w;
               const y = (i / w) | 0;
-              if (x > 0) tryPush(i - 1);
-              if (x < w - 1) tryPush(i + 1);
-              if (y > 0) tryPush(i - w);
-              if (y < h - 1) tryPush(i + w);
+              if (x > 0) tryPush(i - 1, i);
+              if (x < w - 1) tryPush(i + 1, i);
+              if (y > 0) tryPush(i - w, i);
+              if (y < h - 1) tryPush(i + w, i);
+            }
+            // Optional: weiße Papierflächen im Bild bekommen keine eigene Farbe
+            if (o.keepWhite === false) {
+              skip = new Uint8Array(n);
+              for (let i = 0; i < n; i++) if (fg[i] && paperLike(i, 0.7)) skip[i] = 1;
             }
           }
         }
 
         const idx = [];
         for (let i = 0; i < n; i++) if (fg[i]) idx.push(i);
-        const asg = kmeansLabels(idx, rgba, k, w);
+        const asg = kmeansLabels(idx, rgba, k, w, skip);
         for (let j = 0; j < idx.length; j++) labels[idx[j]] = asg[j];
       }
 
       // mittlere Farbe je Ebene (für die automatische Filament-Zuordnung)
       const sums = Array.from({ length: k }, () => [0, 0, 0, 0]);
+      const sumsAll = Array.from({ length: k }, () => [0, 0, 0, 0]);
       for (let i = 0; i < n; i++) {
         const l = labels[i];
         if (l < 0) continue;
-        sums[l][0] += rgba[i * 4]; sums[l][1] += rgba[i * 4 + 1]; sums[l][2] += rgba[i * 4 + 2]; sums[l][3]++;
+        const target = skip && skip[i] ? sumsAll[l] : sums[l];
+        target[0] += rgba[i * 4]; target[1] += rgba[i * 4 + 1]; target[2] += rgba[i * 4 + 2]; target[3]++;
+      }
+      for (let l = 0; l < k; l++) {
+        if (!sums[l][3] && sumsAll[l][3]) sums[l] = sumsAll[l];
       }
       const colors = sums.map((s, l) => s[3]
         ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]]
@@ -2568,13 +2611,13 @@
       const f = state.flat;
       const eff = flatEffectiveSource();
       const key = [eff, eff === 'photo' ? flatRt.imgVersion : '', f.res, f.starPoints, f.starInner, f.polyN,
-        f.mode, f.colors, f.tol, f.thr, f.invert, f.removeBg].join('|');
+        f.mode, f.colors, f.tol, f.thr, f.invert, f.removeBg, f.keepWhite].join('|');
       if (flatRt.src && flatRt.srcKey === key) return flatRt.src;
       let src;
       if (eff === 'photo') {
         const px = flatRt.getPixels(f.res);
         const r = imageToLabels(px.data, px.w, px.h, {
-          mode: f.mode, colors: f.colors, tol: f.tol, thr: f.thr, invert: f.invert, removeBg: f.removeBg,
+          mode: f.mode, colors: f.colors, tol: f.tol, thr: f.thr, invert: f.invert, removeBg: f.removeBg, keepWhite: f.keepWhite,
         });
         src = { w: px.w, h: px.h, labels: r.labels, colors: r.colors, k: r.k, photo: true };
       } else {
@@ -4201,6 +4244,7 @@ ${assemblyNode}
       show('flat-smooth-box', photo);
       show('flat-eyelet-box', f.eyelet);
       show('flat-tol-box', f.removeBg);
+      show('flat-keep-white-box', f.removeBg);
       document.querySelectorAll('.flat-mode-btn').forEach(b => {
         b.className = b.dataset.flatMode === f.mode ? FLAT_TOOL_ON : FLAT_TOOL_OFF;
       });
@@ -4292,7 +4336,7 @@ ${assemblyNode}
 
     document.getElementById('flat-colors').addEventListener('input', flatSyncPanel);
 
-    [['flat-border', 'border'], ['flat-remove-bg', 'removeBg'], ['flat-invert', 'invert'], ['flat-eyelet', 'eyelet']].forEach(([id, prop]) => {
+    [['flat-border', 'border'], ['flat-remove-bg', 'removeBg'], ['flat-keep-white', 'keepWhite'], ['flat-invert', 'invert'], ['flat-eyelet', 'eyelet']].forEach(([id, prop]) => {
       document.getElementById(id).addEventListener('change', (e) => {
         state.flat[prop] = e.target.checked;
         flatSyncPanel();
