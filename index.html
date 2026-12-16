@@ -1131,6 +1131,10 @@
               <input type="number" id="sp-weight" min="0" max="99" step="0.05" inputmode="decimal" placeholder="z. B. 1" class="w-full px-3 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
             </div>
             <div>
+              <label for="sp-price" class="block text-xs font-medium text-slate-300 mb-1">Preis (€)</label>
+              <input type="number" id="sp-price" min="0" max="9999" step="0.01" inputmode="decimal" placeholder="z. B. 14,99" class="w-full px-3 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
               <span class="block text-xs font-medium text-slate-300 mb-1">Farbe (optional)</span>
               <div class="flex items-center gap-2">
                 <input type="color" id="sp-color" value="#ffffff" data-set="" class="w-12 h-[42px] rounded-xl bg-surface-800 border border-slate-700 cursor-pointer p-1" />
@@ -1179,6 +1183,7 @@
                   <option value="quality">Druckqualität</option>
                   <option value="strength">Festigkeit</option>
                   <option value="date">Kaufdatum (neu zuerst)</option>
+                  <option value="price">Preis (günstig zuerst)</option>
                   <option value="name">Name A–Z</option>
                 </select>
               </div>
@@ -1190,11 +1195,12 @@
             <div id="sp-table-host"></div>
             <div class="flex flex-wrap gap-2">
               <button type="button" id="sp-backup" class="flex-1 min-w-[9rem] px-3 py-2.5 rounded-2xl bg-surface-700 hover:bg-slate-600 text-slate-100 font-semibold text-xs transition">Backup teilen / speichern</button>
-              <button type="button" id="sp-import" class="flex-1 min-w-[9rem] px-3 py-2.5 rounded-2xl bg-surface-700 hover:bg-slate-600 text-slate-100 font-semibold text-xs transition">Backup laden</button>
+              <button type="button" id="sp-import" class="flex-1 min-w-[9rem] px-3 py-2.5 rounded-2xl bg-surface-700 hover:bg-slate-600 text-slate-100 font-semibold text-xs transition">Backup laden (hinzufügen)</button>
+              <button type="button" id="sp-restore" class="flex-1 min-w-[9rem] px-3 py-2.5 rounded-2xl bg-surface-700 hover:bg-slate-600 text-slate-100 font-semibold text-xs transition">Backup einspielen (ersetzen)</button>
               <button type="button" id="sp-csv" class="flex-1 min-w-[9rem] px-3 py-2.5 rounded-2xl bg-surface-700 hover:bg-slate-600 text-slate-100 font-semibold text-xs transition">Als CSV (Excel)</button>
             </div>
             <input type="file" id="sp-import-file" accept=".json,application/json" class="hidden" />
-            <p class="text-[10px] text-slate-500">Mit dem Backup schickt ihr die Tabelle weiter. Wer die Datei lädt, bekommt alle Spulen dazu, nichts wird überschrieben.</p>
+            <p class="text-[10px] text-slate-500">Das Backup enthält alle Spulen mit allen Angaben (auch Preis und Notizen). „Hinzufügen“ ergänzt nur neue Spulen, „Ersetzen“ stellt den Stand der Datei komplett wieder her, z. B. nach einem neuen Handy.</p>
           </div>
         </section>
 
@@ -3570,6 +3576,7 @@ ${assemblyNode}
       const name = String(raw.name || '').trim().slice(0, 80);
       if (!name) return null;
       const num = Number(raw.weight);
+      const pr = Number(raw.price);
       const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || '')) ? String(raw.date) : '';
       const color = /^#[0-9a-fA-F]{6}$/.test(String(raw.color || '')) ? String(raw.color).toLowerCase() : '';
       return {
@@ -3580,6 +3587,7 @@ ${assemblyNode}
         quality: SPOOL_QUALITY.includes(raw.quality) ? raw.quality : '',
         strength: SPOOL_STRENGTH.includes(raw.strength) ? raw.strength : '',
         weight: Number.isFinite(num) && num > 0 && raw.weight !== '' && raw.weight !== null ? Math.min(num, 99) : null,
+        price: Number.isFinite(pr) && pr >= 0 && raw.price !== '' && raw.price !== null && raw.price !== undefined ? Math.min(pr, 9999) : null,
         fav: raw.fav === true || raw.fav === 'ja',
         color,
         note: String(raw.note || '').trim().slice(0, 300),
@@ -3620,6 +3628,11 @@ ${assemblyNode}
       return `${w.toLocaleString('de-DE', { maximumFractionDigits: 2 })} kg`;
     }
 
+    function spoolFmtPrice(p) {
+      if (p === null || p === undefined) return '–';
+      return `${p.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+    }
+
     function spoolSorted() {
       const only = document.getElementById('sp-filter-fav').checked;
       const mode = document.getElementById('sp-sort').value;
@@ -3632,6 +3645,7 @@ ${assemblyNode}
         quality: (a, b) => (q(a.quality, SPOOL_QUALITY) - q(b.quality, SPOOL_QUALITY)) || byName(a, b),
         strength: (a, b) => (q(a.strength, SPOOL_STRENGTH) - q(b.strength, SPOOL_STRENGTH)) || byName(a, b),
         date: (a, b) => (b.date || '').localeCompare(a.date || '') || byName(a, b),
+        price: (a, b) => ((a.price === null ? 1e9 : a.price) - (b.price === null ? 1e9 : b.price)) || byName(a, b),
       }[mode] || byName;
       rows = rows.slice().sort(cmp);
       return rows;
@@ -3649,8 +3663,10 @@ ${assemblyNode}
       const host = document.getElementById('sp-table-host');
       const rows = spoolSorted();
       const favs = spoolState.list.filter(s => s.fav).length;
+      const priced = spoolState.list.filter(s => s.price !== null);
+      const sumTxt = priced.length ? ` · ${spoolFmtPrice(priced.reduce((a, s) => a + s.price, 0))} gesamt` : '';
       document.getElementById('sp-summary').textContent =
-        `${spoolState.list.length} Spule${spoolState.list.length === 1 ? '' : 'n'} · ${favs} Favorit${favs === 1 ? '' : 'en'}`;
+        `${spoolState.list.length} Spule${spoolState.list.length === 1 ? '' : 'n'} · ${favs} Favorit${favs === 1 ? '' : 'en'}${sumTxt}`;
       host.textContent = '';
 
       if (!rows.length) {
@@ -3663,7 +3679,7 @@ ${assemblyNode}
       const table = spoolEl('table', 'w-full text-xs text-left border-collapse');
       const head = spoolEl('thead', 'bg-surface-800 text-slate-300');
       const hr = spoolEl('tr');
-      ['Spule', 'Favorit', 'Druckqualität', 'Festigkeit', 'Gekauft bei', 'Am', 'Gewicht', ''].forEach((h, i) => {
+      ['Spule', 'Favorit', 'Druckqualität', 'Festigkeit', 'Gekauft bei', 'Am', 'Gewicht', 'Preis', ''].forEach((h, i) => {
         const th = spoolEl('th', 'px-2.5 py-2 font-semibold whitespace-nowrap' + (i === 0 ? ' sticky left-0 bg-surface-800 z-[1]' : ''), h);
         hr.appendChild(th);
       });
@@ -3702,6 +3718,12 @@ ${assemblyNode}
         tr.appendChild(spoolEl('td', 'px-2.5 py-2 whitespace-nowrap text-slate-300', s.shop || '–'));
         tr.appendChild(spoolEl('td', 'px-2.5 py-2 whitespace-nowrap text-slate-300', spoolFmtDate(s.date)));
         tr.appendChild(spoolEl('td', 'px-2.5 py-2 whitespace-nowrap text-slate-300', spoolFmtWeight(s.weight)));
+
+        const tdPrice = spoolEl('td', 'px-2.5 py-2 whitespace-nowrap text-slate-300', spoolFmtPrice(s.price));
+        if (s.price !== null && s.weight) {
+          tdPrice.appendChild(spoolEl('div', 'text-[10px] text-slate-500', `${spoolFmtPrice(s.price / s.weight)}/kg`));
+        }
+        tr.appendChild(tdPrice);
 
         const tdAct = spoolEl('td', 'px-2.5 py-2');
         const btn = spoolEl('button', 'px-2.5 py-1 rounded-lg bg-surface-700 hover:bg-slate-600 text-slate-100 font-semibold', 'Ändern');
@@ -3742,7 +3764,7 @@ ${assemblyNode}
 
     function spoolFormClear() {
       spoolState.editId = null;
-      ['sp-name', 'sp-shop', 'sp-date', 'sp-weight', 'sp-note'].forEach(id => { document.getElementById(id).value = ''; });
+      ['sp-name', 'sp-shop', 'sp-date', 'sp-weight', 'sp-price', 'sp-note'].forEach(id => { document.getElementById(id).value = ''; });
       document.getElementById('sp-quality').value = '';
       document.getElementById('sp-strength').value = '';
       document.getElementById('sp-fav').checked = false;
@@ -3762,6 +3784,7 @@ ${assemblyNode}
       document.getElementById('sp-shop').value = s.shop;
       document.getElementById('sp-date').value = s.date;
       document.getElementById('sp-weight').value = s.weight === null ? '' : String(s.weight);
+      document.getElementById('sp-price').value = s.price === null ? '' : String(s.price);
       document.getElementById('sp-note').value = s.note;
       document.getElementById('sp-quality').value = s.quality;
       document.getElementById('sp-strength').value = s.strength;
@@ -3784,6 +3807,7 @@ ${assemblyNode}
         shop: document.getElementById('sp-shop').value,
         date: document.getElementById('sp-date').value,
         weight: document.getElementById('sp-weight').value.replace(',', '.'),
+        price: document.getElementById('sp-price').value.replace(',', '.'),
         quality: document.getElementById('sp-quality').value,
         strength: document.getElementById('sp-strength').value,
         fav: document.getElementById('sp-fav').checked,
@@ -3868,11 +3892,11 @@ ${assemblyNode}
 
     document.getElementById('sp-csv').addEventListener('click', () => {
       if (!spoolState.list.length) { showToast('Die Tabelle ist noch leer.', 'warn'); return; }
-      const head = ['Spule', 'Favorit', 'Druckqualität', 'Festigkeit', 'Gekauft bei', 'Am', 'Gewicht (kg)', 'Farbe', 'Notizen'];
+      const head = ['Spule', 'Favorit', 'Druckqualität', 'Festigkeit', 'Gekauft bei', 'Am', 'Gewicht (kg)', 'Preis (€)', 'Farbe', 'Notizen'];
       const lines = [head.map(spoolCsvCell).join(';')];
       spoolState.list.slice().sort((a, b) => (Number(b.fav) - Number(a.fav)) || a.name.localeCompare(b.name, 'de')).forEach(s => {
         lines.push([s.name, s.fav ? 'ja' : 'nein', s.quality, s.strength, s.shop, spoolFmtDate(s.date).replace('–', ''),
-          s.weight === null ? '' : String(s.weight).replace('.', ','), s.color, s.note].map(spoolCsvCell).join(';'));
+          s.weight === null ? '' : String(s.weight).replace('.', ','), s.price === null ? '' : s.price.toFixed(2).replace('.', ','), s.color, s.note].map(spoolCsvCell).join(';'));
       });
       spoolDownload('AD5X_Spulen.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
       showToast('Tabelle als CSV gespeichert (öffnet in Excel und Google Tabellen).');
@@ -3880,7 +3904,7 @@ ${assemblyNode}
 
     document.getElementById('sp-backup').addEventListener('click', async () => {
       if (!spoolState.list.length) { showToast('Die Tabelle ist noch leer.', 'warn'); return; }
-      const text = JSON.stringify({ app: 'AD5X Studio', typ: 'spulen', version: 1, spulen: spoolState.list }, null, 1);
+      const text = JSON.stringify({ app: 'AD5X Studio', typ: 'spulen', version: 2, gesichert: new Date().toISOString(), spulen: spoolState.list }, null, 1);
       try {
         const file = new File([text], 'AD5X_Spulen.json', { type: 'application/json' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -3894,7 +3918,9 @@ ${assemblyNode}
       showToast('Backup gespeichert. Schick die Datei weiter, dann kann sie jeder mit „Backup laden“ öffnen.');
     });
 
-    document.getElementById('sp-import').addEventListener('click', () => document.getElementById('sp-import-file').click());
+    let spoolImportReplace = false;
+    document.getElementById('sp-import').addEventListener('click', () => { spoolImportReplace = false; document.getElementById('sp-import-file').click(); });
+    document.getElementById('sp-restore').addEventListener('click', () => { spoolImportReplace = true; document.getElementById('sp-import-file').click(); });
     document.getElementById('sp-import-file').addEventListener('change', async (e) => {
       const file = e.target.files && e.target.files[0];
       e.target.value = '';
@@ -3903,10 +3929,22 @@ ${assemblyNode}
         const data = JSON.parse(await file.text());
         const arr = Array.isArray(data) ? data : data && Array.isArray(data.spulen) ? data.spulen : null;
         if (!arr) throw new Error('format');
+        const incoming = arr.map(spoolClean).filter(Boolean);
+        if (spoolImportReplace) {
+          if (!incoming.length) throw new Error('leer');
+          if (spoolState.list.length && !window.confirm(`Die aktuelle Tabelle (${spoolState.list.length} Spulen) wird durch das Backup (${incoming.length} Spulen) ersetzt. Fortfahren?`)) return;
+          spoolState.list = incoming;
+          spoolFormClear();
+          spoolSave();
+          spoolUpdateToggle();
+          spoolRequestRender();
+          showToast(`Backup eingespielt: ${incoming.length} Spule${incoming.length === 1 ? '' : 'n'}.`);
+          return;
+        }
         const key = s => [s.name, s.shop, s.date].join('|').toLowerCase();
         const known = new Set(spoolState.list.map(key));
         let added = 0;
-        arr.map(spoolClean).filter(Boolean).forEach(s => {
+        incoming.forEach(s => {
           if (known.has(key(s))) return;
           known.add(key(s));
           if (spoolState.list.some(x => x.id === s.id)) s.id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
