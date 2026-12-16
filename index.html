@@ -1,0 +1,4000 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AD5X Studio – Mobile 3D-App</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- JSZip für echten clientseitigen 4-Farben-3MF-Export ohne PC -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              950: '#0b0d11',
+              900: '#12151c',
+              850: '#171b24',
+              800: '#1e2430',
+              700: '#2a3242',
+            },
+            accent: {
+              500: '#3b82f6',
+              400: '#60a5fa',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0d11;
+      color: #f1f5f9;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #12151c;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2a3242;
+      border-radius: 9999px;
+    }
+
+    /* Große, daumenfreundliche Range Slider für Smartphone & Tablet */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+      height: 32px;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 9999px;
+      background: #2a3242;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #3b82f6;
+      border: 3px solid #ffffff;
+      margin-top: -8px;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.18);
+    }
+
+    #viewport-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Safe-Area Padding für moderne Smartphones (iPhone / Android Gestenleiste) */
+    .pb-safe {
+      padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+    }
+  </style>
+
+  <!-- Import Map für zuverlässiges Laden von Three.js & OrbitControls -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="h-[100dvh] flex flex-col bg-surface-950 text-slate-100 selection:bg-blue-500/30 overflow-hidden">
+
+  <!-- Kompakter Mobile-Header -->
+  <header class="shrink-0 border-b border-slate-800/80 bg-surface-900/95 backdrop-blur-md px-3.5 py-2.5 flex items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <h1 class="text-base font-bold tracking-tight text-white truncate">AD5X Studio</h1>
+          <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+            Mobil
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 truncate">Flashforge AD5X • 4 Farben • 220×220 mm</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btn-quick-3mf" type="button" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-semibold text-xs shadow-lg shadow-blue-600/25 transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+        </svg>
+        <span>.3MF speichern</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast / Status-Nachrichten-Box (statt alert()) -->
+  <div id="toast-container" class="fixed top-16 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Haupt-Arbeitsbereich (Mobile-First mit umschaltbaren Ansichten / Desktop Split) -->
+  <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
+
+    <!-- 3D-VORSCHAU BEREICH (Tab 1 auf Handy, rechte Hauptfläche auf Tablet/Desktop) -->
+    <main id="tab-panel-preview" class="flex-1 min-h-0 flex flex-col relative overflow-hidden">
+
+      <!-- Schwebende Ansichts-Steuerung oben im 3D-Fenster -->
+      <div class="absolute top-3 left-3 right-3 z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pointer-events-none">
+        <!-- Umschalter: Zusammengebaut vs. AD5X Bauplatte -->
+        <div class="pointer-events-auto grid grid-cols-2 sm:inline-flex rounded-2xl bg-surface-900/90 backdrop-blur-md p-1 border border-slate-700/80 shadow-xl">
+          <button type="button" id="view-assembled" class="view-mode-btn px-3 py-2 rounded-xl text-xs font-semibold bg-blue-500 text-white shadow transition">
+            Zusammengebaut
+          </button>
+          <button type="button" id="view-printbed" class="view-mode-btn px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition">
+            AD5X Bauplatte
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between sm:justify-end gap-2">
+          <!-- Explosions-Regler -->
+          <div id="explode-control" class="pointer-events-auto flex-1 sm:flex-initial flex items-center justify-between gap-2 px-3 py-1 rounded-2xl bg-surface-900/90 backdrop-blur-md border border-slate-700/80 shadow-xl">
+            <span class="text-xs text-slate-300 font-medium whitespace-nowrap">Deckel:</span>
+            <input type="range" id="explode-slider" min="0" max="45" step="1" value="12" class="w-24 sm:w-28" />
+          </div>
+
+          <!-- Kamera-Reset Button -->
+          <button id="btn-reset-camera" type="button" aria-label="Ansicht zentrieren" class="pointer-events-auto p-2.5 rounded-2xl bg-surface-900/90 hover:bg-surface-800 backdrop-blur-md border border-slate-700/80 text-slate-200 shadow-xl active:scale-95 transition">
+            <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3D Canvas Container -->
+      <div id="canvas-wrapper" class="flex-1 relative bg-gradient-to-b from-surface-950 via-[#0e1219] to-surface-900 overflow-hidden">
+        <canvas id="viewport-canvas"></canvas>
+
+        <!-- Kompakte Status-Pille unten im 3D-Fenster -->
+        <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+          <div class="pointer-events-auto flex items-center gap-2 text-[11px] text-slate-300 bg-surface-900/85 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-800 shadow-lg">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="tuv-dimensions" class="font-mono">120 × 20 × 92 mm</span>
+          </div>
+
+          <div id="tuv-bed-badge" class="pointer-events-auto text-[11px] font-medium text-emerald-400 bg-emerald-950/85 backdrop-blur-md px-3 py-1.5 rounded-xl border border-emerald-500/30 shadow-lg">
+            ✔ Passt auf AD5X (220×220)
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- MOBILE-DRAWER / SEITENLEISTE FÜR DIE TABS: 'ANPASSEN', '4 FARBEN', 'DRUCKEN' -->
+    <aside id="mobile-panels-container" class="hidden lg:block flex-1 min-h-0 lg:flex-none w-full lg:w-[430px] xl:w-[460px] bg-surface-900 lg:border-l border-slate-800/80 overflow-y-auto p-4 space-y-4">
+
+      <!-- TAB 2: ANPASSEN (Grundform & Maße) -->
+      <div id="tab-panel-customize" class="space-y-4">
+        <!-- Grundform wählen -->
+        <section class="bg-surface-850 rounded-2xl p-4 border border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-semibold text-sm text-white">1. Was möchtest du gestalten?</h2>
+            <span class="text-[11px] text-slate-400">Grundform</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5" id="shape-selector">
+            <button type="button" data-shape="oval_box" class="shape-btn active flex flex-col items-center justify-center p-3 rounded-2xl border text-center transition bg-blue-500/15 border-blue-500 text-white min-h-[78px]">
+              <svg class="w-6 h-6 mb-1.5 text-blue-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <rect x="6" y="3" width="12" height="18" rx="6" />
+                <line x1="6" y1="8" x2="18" y2="8" />
+              </svg>
+              <span class="text-xs font-semibold leading-tight">Ovale Box</span>
+              <span class="text-[10px] text-blue-300/80 mt-0.5">6er Etui</span>
+            </button>
+
+            <button type="button" data-shape="rect_box" class="shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border border-slate-700/80 bg-surface-800/60 hover:bg-surface-800 text-slate-300 text-center transition min-h-[78px]">
+              <svg class="w-6 h-6 mb-1.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <rect x="4" y="5" width="16" height="14" rx="2.5" />
+                <line x1="4" y1="9.5" x2="20" y2="9.5" />
+              </svg>
+              <span class="text-xs font-semibold leading-tight">Rechteck-Box</span>
+              <span class="text-[10px] text-slate-400 mt-0.5">Universal</span>
+            </button>
+
+            <button type="button" data-shape="name_tag" class="shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border border-slate-700/80 bg-surface-800/60 hover:bg-surface-800 text-slate-300 text-center transition min-h-[78px]">
+              <svg class="w-6 h-6 mb-1.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <rect x="3" y="7" width="18" height="10" rx="3" />
+                <circle cx="7" cy="12" r="1.3" />
+              </svg>
+              <span class="text-xs font-semibold leading-tight">Schild / Tag</span>
+              <span class="text-[10px] text-slate-400 mt-0.5">Mehrfarbig</span>
+            </button>
+            <button type="button" data-shape="cup" class="shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border border-slate-700/80 bg-surface-800/60 hover:bg-surface-800 text-slate-300 text-center transition min-h-[78px]">
+              <svg class="w-6 h-6 mb-1.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path d="M6 4h12l-1.5 16h-9z" /><line x1="6.6" y1="10" x2="17.4" y2="10" />
+              </svg>
+              <span class="text-xs font-semibold leading-tight">Becher</span>
+              <span class="text-[10px] text-slate-400 mt-0.5">Stiftehalter</span>
+            </button>
+            <button type="button" data-shape="organizer" class="shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border border-slate-700/80 bg-surface-800/60 hover:bg-surface-800 text-slate-300 text-center transition min-h-[78px]">
+              <svg class="w-6 h-6 mb-1.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <rect x="3.5" y="5" width="17" height="14" rx="2" /><line x1="9.2" y1="5" x2="9.2" y2="19" /><line x1="14.8" y1="5" x2="14.8" y2="19" /><line x1="3.5" y1="12" x2="20.5" y2="12" />
+              </svg>
+              <span class="text-xs font-semibold leading-tight">Sortierbox</span>
+              <span class="text-[10px] text-slate-400 mt-0.5">mit Fächern</span>
+            </button>
+            <button type="button" data-shape="tray" class="shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border border-slate-700/80 bg-surface-800/60 hover:bg-surface-800 text-slate-300 text-center transition min-h-[78px]">
+              <svg class="w-6 h-6 mb-1.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path d="M3 10h18l-2 6a2 2 0 01-2 1.5H7A2 2 0 015 16z" />
+              </svg>
+              <span class="text-xs font-semibold leading-tight">Schale</span>
+              <span class="text-[10px] text-slate-400 mt-0.5">Tablett</span>
+            </button>
+            <button type="button" data-shape="vase" class="shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border border-slate-700/80 bg-surface-800/60 hover:bg-surface-800 text-slate-300 text-center transition min-h-[78px]">
+              <svg class="w-6 h-6 mb-1.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path d="M9 3h6M10 3c0 4-4 5-4 10a6 6 0 006 7 6 6 0 006-7c0-5-4-6-4-10" />
+              </svg>
+              <span class="text-xs font-semibold leading-tight">Vase</span>
+              <span class="text-[10px] text-slate-400 mt-0.5">ein Stück</span>
+            </button>
+            <button type="button" data-shape="flat" class="shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border border-slate-700/80 bg-surface-800/60 hover:bg-surface-800 text-slate-300 text-center transition min-h-[78px]">
+              <svg class="w-6 h-6 mb-1.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linejoin="round" d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" />
+              </svg>
+              <span class="text-xs font-semibold leading-tight">Foto &amp; Formen</span>
+              <span class="text-[10px] text-slate-400 mt-0.5">Stern, Bild …</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Maße & Details anpassen -->
+        <section class="bg-surface-850 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold text-sm text-white">2. Maße & Details</h2>
+            <span class="text-[11px] text-slate-400">in mm</span>
+          </div>
+
+          <!-- PANEL A: Ovale Box (Zigaretten-Etui) -->
+          <div id="params-oval_box" class="space-y-4">
+            <!-- Format-Schnellwahl -->
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-2">Passend für:</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-preset="std6" class="oval-preset-btn p-2.5 rounded-2xl text-xs font-semibold border border-blue-500 bg-blue-500/15 text-white transition">
+                  Standard (6)
+                  <span class="block text-[10px] text-blue-300 font-normal mt-0.5">84 mm Länge</span>
+                </button>
+                <button type="button" data-preset="long6" class="oval-preset-btn p-2.5 rounded-2xl text-xs font-semibold border border-slate-700 bg-surface-800 text-slate-300 hover:bg-surface-700 transition">
+                  100s Lang (6)
+                  <span class="block text-[10px] text-slate-400 font-normal mt-0.5">100 mm Länge</span>
+                </button>
+                <button type="button" data-preset="custom" class="oval-preset-btn p-2.5 rounded-2xl text-xs font-semibold border border-slate-700 bg-surface-800 text-slate-300 hover:bg-surface-700 transition">
+                  Eigene Maße
+                  <span class="block text-[10px] text-slate-400 font-normal mt-0.5">Frei wählen</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Abmessungen -->
+            <div class="space-y-3 pt-1">
+              <div>
+                <div class="flex justify-between text-xs mb-0.5">
+                  <span class="text-slate-300">Breite (außen)</span>
+                  <span class="font-bold text-blue-400" id="val-oval-width">54 mm</span>
+                </div>
+                <input type="range" id="oval-width" min="36" max="110" step="1" value="54" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-0.5">
+                  <span class="text-slate-300">Tiefe / Dicke (außen)</span>
+                  <span class="font-bold text-blue-400" id="val-oval-depth">20 mm</span>
+                </div>
+                <input type="range" id="oval-depth" min="15" max="50" step="1" value="20" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-0.5">
+                  <span class="text-slate-300">Gesamthöhe (mit Deckel)</span>
+                  <span class="font-bold text-blue-400" id="val-oval-height">92 mm</span>
+                </div>
+                <input type="range" id="oval-height" min="50" max="140" step="1" value="92" class="w-full" />
+              </div>
+            </div>
+
+            <!-- Verschluss-Art -->
+            <div class="pt-2 border-t border-slate-800">
+              <label class="block text-xs font-medium text-slate-300 mb-2">Verschluss-Art</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" data-closure="snap" class="closure-btn p-3 rounded-2xl border border-blue-500 bg-blue-500/15 text-left transition">
+                  <div class="text-xs font-semibold text-white">Click-Fit Schnapp</div>
+                  <div class="text-[10px] text-blue-200/80 mt-0.5">Rastet sicher ein</div>
+                </button>
+                <button type="button" data-closure="friction" class="closure-btn p-3 rounded-2xl border border-slate-700 bg-surface-800 text-left hover:bg-surface-700 transition">
+                  <div class="text-xs font-semibold text-slate-200">Steckdeckel glatt</div>
+                  <div class="text-[10px] text-slate-400 mt-0.5">Straffe Passung</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Deckel-Spiel / Toleranz -->
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Deckel-Passung (Spiel)</span>
+                <span class="font-bold text-emerald-400" id="val-oval-tol">Standard (0.25 mm)</span>
+              </div>
+              <input type="range" id="oval-tol" min="0.15" max="0.35" step="0.05" value="0.25" class="w-full" />
+              <div class="flex justify-between text-[10px] text-slate-500">
+                <span>Straff (0.15)</span>
+                <span>Optimal (0.25)</span>
+                <span>Locker (0.35)</span>
+              </div>
+            </div>
+
+            <!-- 4-Farben Extras: Zierstreifen & Initialen -->
+            <div class="pt-2 border-t border-slate-800 space-y-3">
+              <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+                <div>
+                  <span class="text-xs font-semibold text-slate-200">Farbiger Zierstreifen</span>
+                  <span class="block text-[10px] text-slate-400">Umlaufender Akzent in Farbe 3</span>
+                </div>
+                <input type="checkbox" id="oval-stripe" checked class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+              </label>
+
+              <div>
+                <label for="oval-text" class="block text-xs font-medium text-slate-300 mb-1.5">
+                  Initialen / Text auf dem Deckel (optional)
+                </label>
+                <input
+                  type="text"
+                  id="oval-text"
+                  maxlength="6"
+                  value="AD5X"
+                  placeholder="z.B. MAX oder 6ER"
+                  class="w-full px-3.5 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- PANEL B: Rechteckige Aufbewahrungsbox -->
+          <div id="params-rect_box" class="hidden space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Breite</span>
+                <span class="font-bold text-blue-400" id="val-rect-width">80 mm</span>
+              </div>
+              <input type="range" id="rect-width" min="35" max="180" step="1" value="80" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Tiefe</span>
+                <span class="font-bold text-blue-400" id="val-rect-depth">55 mm</span>
+              </div>
+              <input type="range" id="rect-depth" min="35" max="180" step="1" value="55" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Höhe</span>
+                <span class="font-bold text-blue-400" id="val-rect-height">45 mm</span>
+              </div>
+              <input type="range" id="rect-height" min="20" max="150" step="1" value="45" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Ecken-Rundung</span>
+                <span class="font-bold text-blue-400" id="val-rect-radius">6 mm</span>
+              </div>
+              <input type="range" id="rect-radius" min="2" max="18" step="1" value="6" class="w-full" />
+            </div>
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+              <span class="text-xs font-semibold text-slate-200">Mit passendem Steckdeckel</span>
+              <input type="checkbox" id="rect-lid" checked class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+            </label>
+          </div>
+
+          <!-- PANEL C: Mehrfarbiges Etikett / Schild -->
+          <div id="params-name_tag" class="hidden space-y-3.5">
+            <div>
+              <label for="tag-text" class="block text-xs font-medium text-slate-300 mb-1.5">Text auf dem Schild</label>
+              <input
+                type="text"
+                id="tag-text"
+                maxlength="12"
+                value="WERKZEUG"
+                placeholder="Beschriftung eingeben..."
+                class="w-full px-3.5 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Schild-Breite</span>
+                <span class="font-bold text-blue-400" id="val-tag-width">85 mm</span>
+              </div>
+              <input type="range" id="tag-width" min="40" max="180" step="1" value="85" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Schild-Höhe</span>
+                <span class="font-bold text-blue-400" id="val-tag-height">28 mm</span>
+              </div>
+              <input type="range" id="tag-height" min="18" max="70" step="1" value="28" class="w-full" />
+            </div>
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+              <span class="text-xs font-semibold text-slate-200">Öse für Schlüsselring / Kabelbinder</span>
+              <input type="checkbox" id="tag-hole" checked class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+            </label>
+          </div>
+          <!-- PANEL: cup -->
+          <div id="params-cup" class="hidden space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Durchmesser (außen)</span>
+                <span class="font-bold text-blue-400" id="val-cup-diameter">80 mm</span>
+              </div>
+              <input type="range" id="cup-diameter" min="30" max="140" step="1" value="80" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Höhe</span>
+                <span class="font-bold text-blue-400" id="val-cup-height">100 mm</span>
+              </div>
+              <input type="range" id="cup-height" min="30" max="200" step="1" value="100" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Wandstärke</span>
+                <span class="font-bold text-blue-400" id="val-cup-wall">2 mm</span>
+              </div>
+              <input type="range" id="cup-wall" min="1.6" max="4" step="0.2" value="2" class="w-full" />
+            </div>
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+              <div>
+                <span class="text-xs font-semibold text-slate-200">Farbiger Streifen</span>
+                <span class="block text-[10px] text-slate-400">Band rund um den Becher in Zierfarbe</span>
+              </div>
+              <input type="checkbox" id="cup-stripe" checked class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+            </label>
+          </div>
+          <!-- PANEL: organizer -->
+          <div id="params-organizer" class="hidden space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Breite</span>
+                <span class="font-bold text-blue-400" id="val-organizer-width">120 mm</span>
+              </div>
+              <input type="range" id="organizer-width" min="60" max="200" step="1" value="120" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Tiefe</span>
+                <span class="font-bold text-blue-400" id="val-organizer-depth">80 mm</span>
+              </div>
+              <input type="range" id="organizer-depth" min="40" max="200" step="1" value="80" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Höhe</span>
+                <span class="font-bold text-blue-400" id="val-organizer-height">35 mm</span>
+              </div>
+              <input type="range" id="organizer-height" min="15" max="80" step="1" value="35" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Fächer nebeneinander</span>
+                <span class="font-bold text-blue-400" id="val-organizer-cols">3</span>
+              </div>
+              <input type="range" id="organizer-cols" min="1" max="6" step="1" value="3" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Fächer hintereinander</span>
+                <span class="font-bold text-blue-400" id="val-organizer-rows">2</span>
+              </div>
+              <input type="range" id="organizer-rows" min="1" max="5" step="1" value="2" class="w-full" />
+            </div>
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+              <div>
+                <span class="text-xs font-semibold text-slate-200">Farbiger Rand oben</span>
+                <span class="block text-[10px] text-slate-400">Oberer Randstreifen in Zierfarbe</span>
+              </div>
+              <input type="checkbox" id="organizer-rim" checked class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+            </label>
+          </div>
+          <!-- PANEL: tray -->
+          <div id="params-tray" class="hidden space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Breite</span>
+                <span class="font-bold text-blue-400" id="val-tray-width">160 mm</span>
+              </div>
+              <input type="range" id="tray-width" min="60" max="210" step="1" value="160" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Tiefe</span>
+                <span class="font-bold text-blue-400" id="val-tray-depth">110 mm</span>
+              </div>
+              <input type="range" id="tray-depth" min="40" max="210" step="1" value="110" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Randhöhe</span>
+                <span class="font-bold text-blue-400" id="val-tray-height">22 mm</span>
+              </div>
+              <input type="range" id="tray-height" min="10" max="50" step="1" value="22" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Wandstärke</span>
+                <span class="font-bold text-blue-400" id="val-tray-wall">2.4 mm</span>
+              </div>
+              <input type="range" id="tray-wall" min="1.6" max="4" step="0.2" value="2.4" class="w-full" />
+            </div>
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+              <div>
+                <span class="text-xs font-semibold text-slate-200">Rund / Oval</span>
+                <span class="block text-[10px] text-slate-400">Aus = Rechteck mit runden Ecken</span>
+              </div>
+              <input type="checkbox" id="tray-round" class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+            </label>
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+              <div>
+                <span class="text-xs font-semibold text-slate-200">Farbiger Rand</span>
+                <span class="block text-[10px] text-slate-400">Oberer Randstreifen in Zierfarbe</span>
+              </div>
+              <input type="checkbox" id="tray-rim" checked class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+            </label>
+          </div>
+          <!-- PANEL: vase -->
+          <div id="params-vase" class="hidden space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Höhe</span>
+                <span class="font-bold text-blue-400" id="val-vase-height">120 mm</span>
+              </div>
+              <input type="range" id="vase-height" min="60" max="200" step="1" value="120" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Fuß-Durchmesser</span>
+                <span class="font-bold text-blue-400" id="val-vase-base">55 mm</span>
+              </div>
+              <input type="range" id="vase-base" min="30" max="100" step="1" value="55" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Bauch-Durchmesser</span>
+                <span class="font-bold text-blue-400" id="val-vase-belly">85 mm</span>
+              </div>
+              <input type="range" id="vase-belly" min="40" max="140" step="1" value="85" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Öffnung oben</span>
+                <span class="font-bold text-blue-400" id="val-vase-top">50 mm</span>
+              </div>
+              <input type="range" id="vase-top" min="25" max="100" step="1" value="50" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Höhe des Bauchs</span>
+                <span class="font-bold text-blue-400" id="val-vase-belly-pos">45 %</span>
+              </div>
+              <input type="range" id="vase-belly-pos" min="20" max="80" step="1" value="45" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Wandstärke</span>
+                <span class="font-bold text-blue-400" id="val-vase-wall">2 mm</span>
+              </div>
+              <input type="range" id="vase-wall" min="1.6" max="3.6" step="0.2" value="2" class="w-full" />
+            </div>
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+              <div>
+                <span class="text-xs font-semibold text-slate-200">Farbiger Rand oben</span>
+                <span class="block text-[10px] text-slate-400">Oberes Band in Zierfarbe</span>
+              </div>
+              <input type="checkbox" id="vase-rim" checked class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+            </label>
+          </div>
+
+          <!-- PANEL F: Foto & Formen (flache Designs) -->
+          <div id="params-flat" class="hidden space-y-4">
+            <div>
+              <div class="text-xs font-medium text-slate-300 mb-1.5">Womit möchtest du starten?</div>
+              <div class="grid grid-cols-3 gap-2" id="flat-sources">
+              <button type="button" data-flat-source="photo" class="flat-src-btn py-2.5 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 hover:bg-surface-700 transition">Foto</button>
+              <button type="button" data-flat-source="star" class="flat-src-btn py-2.5 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 hover:bg-surface-700 transition">★ Stern</button>
+              <button type="button" data-flat-source="circle" class="flat-src-btn py-2.5 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 hover:bg-surface-700 transition">● Kreis</button>
+              <button type="button" data-flat-source="heart" class="flat-src-btn py-2.5 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 hover:bg-surface-700 transition">♥ Herz</button>
+              <button type="button" data-flat-source="tree" class="flat-src-btn py-2.5 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 hover:bg-surface-700 transition">▲ Tanne</button>
+              <button type="button" data-flat-source="polygon" class="flat-src-btn py-2.5 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 hover:bg-surface-700 transition">⬢ Vieleck</button>
+              </div>
+            </div>
+
+            <div id="flat-photo-box" class="hidden space-y-3.5">
+              <label for="flat-file" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-sm text-center cursor-pointer block active:scale-[0.99] transition">
+                Foto wählen oder aufnehmen
+              </label>
+              <input type="file" id="flat-file" accept="image/*" class="hidden" />
+              <p id="flat-file-name" class="text-[11px] text-slate-400 -mt-1.5">Noch kein Foto gewählt</p>
+              <p class="text-[11px] text-slate-400 leading-relaxed">
+                Das Bild bleibt auf deinem Gerät und wird nirgends hochgeladen. Am besten funktionieren einfache Bilder mit klaren Farben und hellem, einfarbigem Hintergrund, zum Beispiel Cliparts oder Logos. Fotos von Menschen oder mit viel Verlauf werden zu Farbflächen vereinfacht. Weiße Teile, die den weißen Hintergrund berühren, werden beim Freistellen mit entfernt. Nimm dann ein PNG mit durchsichtigem Hintergrund oder ergänze sie mit dem Pinsel.
+              </p>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-flat-mode="cutout" class="flat-mode-btn py-2 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 transition">Motiv mit Farben</button>
+                <button type="button" data-flat-mode="tone" class="flat-mode-btn py-2 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 transition">Hell / Dunkel</button>
+              </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Anzahl Farben</span>
+                <span class="font-bold text-blue-400" id="val-flat-colors">3</span>
+              </div>
+              <input type="range" id="flat-colors" min="1" max="4" step="1" value="3" class="w-full" />
+            </div>
+              <div id="flat-cutout-box" class="space-y-3.5">
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+              <div>
+                <span class="text-xs font-semibold text-slate-200">Hintergrund entfernen</span>
+                <span class="block text-[10px] text-slate-400">Randfarbe wird weggeschnitten</span>
+              </div>
+              <input type="checkbox" id="flat-remove-bg" checked class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+            </label>
+                <div id="flat-tol-box">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Toleranz Hintergrund</span>
+                <span class="font-bold text-blue-400" id="val-flat-tol">48</span>
+              </div>
+              <input type="range" id="flat-tol" min="5" max="150" step="1" value="48" class="w-full" />
+            </div>
+                </div>
+              </div>
+              <div id="flat-tone-box" class="space-y-3.5">
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+              <div>
+                <span class="text-xs font-semibold text-slate-200">Hell und Dunkel tauschen</span>
+              </div>
+              <input type="checkbox" id="flat-invert" class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+            </label>
+                <div id="flat-thr-box">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Schwelle hell / dunkel</span>
+                <span class="font-bold text-blue-400" id="val-flat-thr">128</span>
+              </div>
+              <input type="range" id="flat-thr" min="20" max="235" step="1" value="128" class="w-full" />
+            </div>
+                </div>
+              </div>
+              <div id="flat-smooth-box">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Glätten (Rauschen entfernen)</span>
+                <span class="font-bold text-blue-400" id="val-flat-smooth">1</span>
+              </div>
+              <input type="range" id="flat-smooth" min="0" max="3" step="1" value="1" class="w-full" />
+            </div>
+              </div>
+            </div>
+
+            <div id="flat-star-box" class="hidden space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Zacken</span>
+                <span class="font-bold text-blue-400" id="val-flat-star-points">5</span>
+              </div>
+              <input type="range" id="flat-star-points" min="3" max="12" step="1" value="5" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Spitzigkeit (Innenradius)</span>
+                <span class="font-bold text-blue-400" id="val-flat-star-inner">42 %</span>
+              </div>
+              <input type="range" id="flat-star-inner" min="15" max="85" step="1" value="42" class="w-full" />
+            </div>
+            </div>
+            <div id="flat-poly-box" class="hidden space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Ecken</span>
+                <span class="font-bold text-blue-400" id="val-flat-poly-n">6</span>
+              </div>
+              <input type="range" id="flat-poly-n" min="3" max="12" step="1" value="6" class="w-full" />
+            </div>
+            </div>
+
+            <div id="flat-border-box" class="space-y-3.5">
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+              <div>
+                <span class="text-xs font-semibold text-slate-200">Farbiger Rand</span>
+                <span class="block text-[10px] text-slate-400">Randband in Farbe 2</span>
+              </div>
+              <input type="checkbox" id="flat-border" checked class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+            </label>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Randbreite</span>
+                <span class="font-bold text-blue-400" id="val-flat-border-mm">3 mm</span>
+              </div>
+              <input type="range" id="flat-border-mm" min="1" max="10" step="0.5" value="3" class="w-full" />
+            </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Größe (längste Seite)</span>
+                <span class="font-bold text-blue-400" id="val-flat-width">80 mm</span>
+              </div>
+              <input type="range" id="flat-width" min="30" max="200" step="1" value="80" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Dicke Grundplatte</span>
+                <span class="font-bold text-blue-400" id="val-flat-base">2.4 mm</span>
+              </div>
+              <input type="range" id="flat-base" min="1" max="6" step="0.2" value="2.4" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Dicke Farbschicht</span>
+                <span class="font-bold text-blue-400" id="val-flat-layer">0.8 mm</span>
+              </div>
+              <input type="range" id="flat-layer" min="0.4" max="2" step="0.2" value="0.8" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Detailgrad (Raster)</span>
+                <span class="font-bold text-blue-400" id="val-flat-res">150</span>
+              </div>
+              <input type="range" id="flat-res" min="80" max="220" step="10" value="150" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Kanten runden</span>
+                <span class="font-bold text-blue-400" id="val-flat-round">weich</span>
+              </div>
+              <input type="range" id="flat-round" min="0" max="2" step="1" value="2" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Kleine Flecken entfernen</span>
+                <span class="font-bold text-blue-400" id="val-flat-minarea">ab 6 Zellen</span>
+              </div>
+              <input type="range" id="flat-minarea" min="0" max="40" step="1" value="6" class="w-full" />
+            </div>
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-surface-800/80 border border-slate-700/70 cursor-pointer">
+              <div>
+                <span class="text-xs font-semibold text-slate-200">Öse zum Aufhängen</span>
+                <span class="block text-[10px] text-slate-400">Loch für Schlüsselring oder Band</span>
+              </div>
+              <input type="checkbox" id="flat-eyelet" class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+            </label>
+            <div id="flat-eyelet-box" class="hidden space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Position der Öse</span>
+                <span class="font-bold text-blue-400" id="val-flat-eyelet-x">50 %</span>
+              </div>
+              <input type="range" id="flat-eyelet-x" min="10" max="90" step="1" value="50" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="text-slate-300">Lochradius</span>
+                <span class="font-bold text-blue-400" id="val-flat-eyelet-r">2.5 mm</span>
+              </div>
+              <input type="range" id="flat-eyelet-r" min="1.5" max="5" step="0.5" value="2.5" class="w-full" />
+            </div>
+            </div>
+
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-semibold text-white">Im Bild nachbessern</h3>
+                <span class="text-[11px] text-slate-400">malen &amp; füllen</span>
+              </div>
+              <div class="rounded-2xl border border-slate-700/70 bg-surface-900 p-3">
+                <canvas id="flat-edit-canvas" width="10" height="10" class="w-full rounded-lg block" style="image-rendering:pixelated;touch-action:none;"></canvas>
+              </div>
+              <p class="text-[10px] text-slate-500 -mt-1">Zum Scrollen am Rand neben dem Bild wischen.</p>
+              <div class="flex items-center justify-center gap-3">
+                <button type="button" data-flat-color="0" class="flat-color-btn w-10 h-10 rounded-full"></button>
+                <button type="button" data-flat-color="1" class="flat-color-btn w-10 h-10 rounded-full"></button>
+                <button type="button" data-flat-color="2" class="flat-color-btn w-10 h-10 rounded-full"></button>
+                <button type="button" data-flat-color="3" class="flat-color-btn w-10 h-10 rounded-full"></button>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-flat-tool="paint" class="flat-tool-btn py-2 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 transition">Pinsel</button>
+                <button type="button" data-flat-tool="fill" class="flat-tool-btn py-2 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 transition">Füllen</button>
+                <button type="button" data-flat-tool="erase" class="flat-tool-btn py-2 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 transition">Radierer</button>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-0.5">
+                  <span class="text-slate-300">Pinselgröße</span>
+                  <span class="font-bold text-blue-400" id="val-flat-brush">3</span>
+                </div>
+                <input type="range" id="flat-brush" min="1" max="12" step="1" value="3" class="w-full" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="flat-undo" class="py-2 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 hover:bg-surface-700 text-slate-200 transition">↶ Rückgängig</button>
+                <button type="button" id="flat-reset-edits" class="py-2 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 hover:bg-surface-700 text-slate-200 transition">Änderungen verwerfen</button>
+              </div>
+            </div>
+            <div id="flat-status" class="text-[11px] text-sky-300 bg-sky-500/10 border border-sky-500/20 px-3 py-2 rounded-xl"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 3: 4 FARBEN (Flashforge AD5X IFS) -->
+      <div id="tab-panel-colors" class="hidden lg:block space-y-4">
+        <section class="bg-surface-850 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold text-sm text-white">AD5X 4-Farben-Magazin (IFS)</h2>
+            <span class="text-[11px] text-blue-400 font-medium">Im 3MF gespeichert</span>
+          </div>
+
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Tippe auf eine Farbkachel, um deine eingelegten Rollen am Flashforge AD5X einzustellen, und ordne sie den Bauteilen zu:
+          </p>
+
+          <!-- 4 Große Touch-Farb-Slots -->
+          <div class="grid grid-cols-4 gap-2.5" id="filament-slots">
+            <label class="bg-surface-800 p-2.5 rounded-2xl border border-slate-700/80 flex flex-col items-center cursor-pointer active:scale-95 transition">
+              <span class="text-[11px] font-bold text-slate-300 mb-1.5">Slot 1</span>
+              <input type="color" data-slot="0" value="#242933" class="slot-color-input w-11 h-11 rounded-xl cursor-pointer bg-transparent border-0" />
+              <span class="text-[10px] text-slate-400 mt-1.5 truncate w-full text-center" id="slot-label-0">#242933</span>
+            </label>
+
+            <label class="bg-surface-800 p-2.5 rounded-2xl border border-slate-700/80 flex flex-col items-center cursor-pointer active:scale-95 transition">
+              <span class="text-[11px] font-bold text-slate-300 mb-1.5">Slot 2</span>
+              <input type="color" data-slot="1" value="#ef4444" class="slot-color-input w-11 h-11 rounded-xl cursor-pointer bg-transparent border-0" />
+              <span class="text-[10px] text-slate-400 mt-1.5 truncate w-full text-center" id="slot-label-1">#EF4444</span>
+            </label>
+
+            <label class="bg-surface-800 p-2.5 rounded-2xl border border-slate-700/80 flex flex-col items-center cursor-pointer active:scale-95 transition">
+              <span class="text-[11px] font-bold text-slate-300 mb-1.5">Slot 3</span>
+              <input type="color" data-slot="2" value="#f8fafc" class="slot-color-input w-11 h-11 rounded-xl cursor-pointer bg-transparent border-0" />
+              <span class="text-[10px] text-slate-400 mt-1.5 truncate w-full text-center" id="slot-label-2">#F8FAFC</span>
+            </label>
+
+            <label class="bg-surface-800 p-2.5 rounded-2xl border border-slate-700/80 flex flex-col items-center cursor-pointer active:scale-95 transition">
+              <span class="text-[11px] font-bold text-slate-300 mb-1.5">Slot 4</span>
+              <input type="color" data-slot="3" value="#f59e0b" class="slot-color-input w-11 h-11 rounded-xl cursor-pointer bg-transparent border-0" />
+              <span class="text-[10px] text-slate-400 mt-1.5 truncate w-full text-center" id="slot-label-3">#F59E0B</span>
+            </label>
+          </div>
+
+          <!-- Große Touch-Zuweisung -->
+          <div class="space-y-2.5 pt-1">
+            <div class="flex items-center justify-between bg-surface-800/80 px-3.5 py-3 rounded-2xl border border-slate-700/70" id="assign-row-body">
+              <div class="min-w-0 pr-2">
+                <div class="text-xs font-semibold text-white" id="assign-title-body">Box-Körper</div>
+                <div class="text-[10px] text-slate-400" id="assign-sub-body">Hauptteil unten</div>
+              </div>
+              <div class="flex gap-2 shrink-0" data-target="body">
+                <button type="button" data-assign-slot="0" class="assign-btn w-8 h-8 rounded-full border-2 border-white scale-110 transition" style="background:#242933"></button>
+                <button type="button" data-assign-slot="1" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#ef4444"></button>
+                <button type="button" data-assign-slot="2" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#f8fafc"></button>
+                <button type="button" data-assign-slot="3" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#f59e0b"></button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between bg-surface-800/80 px-3.5 py-3 rounded-2xl border border-slate-700/70" id="assign-row-lid">
+              <div class="min-w-0 pr-2">
+                <div class="text-xs font-semibold text-white" id="assign-title-lid">Deckel / Rahmen</div>
+                <div class="text-[10px] text-slate-400" id="assign-sub-lid">Liegt druckfertig daneben</div>
+              </div>
+              <div class="flex gap-2 shrink-0" data-target="lid">
+                <button type="button" data-assign-slot="0" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#242933"></button>
+                <button type="button" data-assign-slot="1" class="assign-btn w-8 h-8 rounded-full border-2 border-white scale-110 transition" style="background:#ef4444"></button>
+                <button type="button" data-assign-slot="2" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#f8fafc"></button>
+                <button type="button" data-assign-slot="3" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#f59e0b"></button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between bg-surface-800/80 px-3.5 py-3 rounded-2xl border border-slate-700/70" id="assign-row-accent">
+              <div class="min-w-0 pr-2">
+                <div class="text-xs font-semibold text-white" id="assign-title-accent">Zierstreifen &amp; Initialen</div>
+                <div class="text-[10px] text-slate-400" id="assign-sub-accent">Akzentfarbe</div>
+              </div>
+              <div class="flex gap-2 shrink-0" data-target="accent">
+                <button type="button" data-assign-slot="0" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#242933"></button>
+                <button type="button" data-assign-slot="1" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#ef4444"></button>
+                <button type="button" data-assign-slot="2" class="assign-btn w-8 h-8 rounded-full border-2 border-white scale-110 transition" style="background:#f8fafc"></button>
+                <button type="button" data-assign-slot="3" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#f59e0b"></button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between bg-surface-800/80 px-3.5 py-3 rounded-2xl border border-slate-700/70 hidden" id="assign-row-extra">
+              <div class="min-w-0 pr-2">
+                <div class="text-xs font-semibold text-white" id="assign-title-extra">Weitere Farbe</div>
+                <div class="text-[10px] text-slate-400" id="assign-sub-extra"></div>
+              </div>
+              <div class="flex gap-2 shrink-0" data-target="extra">
+                <button type="button" data-assign-slot="0" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#242933"></button>
+                <button type="button" data-assign-slot="1" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#ef4444"></button>
+                <button type="button" data-assign-slot="2" class="assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 transition" style="background:#f8fafc"></button>
+                <button type="button" data-assign-slot="3" class="assign-btn w-8 h-8 rounded-full border-2 border-white scale-110 transition" style="background:#f59e0b"></button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 4: DRUCKEN (3MF-Download & Handy-Anleitung ohne PC) -->
+      <div id="tab-panel-print" class="hidden lg:block space-y-4">
+
+        <!-- Automatischer Druck-TÜV -->
+        <section class="bg-surface-850 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold text-sm text-white flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Druck-Check (Flashforge AD5X)
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2 text-xs">
+            <div id="tuv-bed" class="flex items-center gap-2 text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 rounded-xl">
+              <span>✔</span>
+              <span>Passt perfekt auf das 220 × 220 mm Druckbett</span>
+            </div>
+            <div id="tuv-supports" class="flex items-center gap-2 text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 rounded-xl">
+              <span>✔</span>
+              <span>Deckel liegt auf dem Kopf (0 Stützstrukturen)</span>
+            </div>
+            <div id="tuv-wall" class="flex items-center gap-2 text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 rounded-xl">
+              <span>✔</span>
+              <span>Wandstärke 1,8 mm stabil (0,4 mm Düse)</span>
+            </div>
+            <div id="tuv-info" class="hidden items-center gap-2 text-sky-300 bg-sky-500/10 border border-sky-500/20 px-3 py-2 rounded-xl"></div>
+          </div>
+
+          <!-- Haupt-Download: 4-Farben 3MF Datei -->
+          <div class="pt-1 space-y-2.5">
+            <button type="button" id="btn-export-3mf" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span>4-Farben .3MF für Handy laden</span>
+            </button>
+
+            <p class="text-[11px] text-center text-slate-400">
+              Eine Datei mit allen Teilen (bei Foto &amp; Formen: den Farbebenen), mittig auf der Bauplatte. Die Farben sind als Vorschau hinterlegt – die Filament-Zuordnung prüfst du im Slicer.
+            </p>
+
+            <!-- STL-Backup Downloads -->
+            <details class="bg-surface-800/60 rounded-2xl border border-slate-700/70 p-3">
+              <summary class="text-xs font-medium text-slate-300 cursor-pointer select-none">
+                Alternative: Einzelne .STL-Dateien (Backup)
+              </summary>
+              <div class="grid grid-cols-2 gap-2 mt-3">
+                <button type="button" id="btn-export-all" class="col-span-2 py-2.5 px-3 rounded-xl bg-surface-700 hover:bg-surface-600 text-white font-medium text-xs transition">
+                  Komplettset (.STL)
+                </button>
+                <button type="button" id="btn-export-body" class="py-2.5 px-3 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-200 text-xs flex items-center justify-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full" id="dot-export-body" style="background:#242933"></span>
+                  <span id="lbl-export-body">Körper</span>
+                </button>
+                <button type="button" id="btn-export-lid" class="py-2.5 px-3 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-200 text-xs flex items-center justify-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full" id="dot-export-lid" style="background:#ef4444"></span>
+                  <span id="lbl-export-lid">Deckel</span>
+                </button>
+                <button type="button" id="btn-export-accent" class="col-span-2 py-2.5 px-3 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-200 text-xs flex items-center justify-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full" id="dot-export-accent" style="background:#f8fafc"></span>
+                  <span id="lbl-export-accent">Zierstreifen & Initialen (.STL)</span>
+                </button>
+                <button type="button" id="btn-export-extra" class="hidden col-span-2 py-2.5 px-3 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-slate-200 text-xs flex items-center justify-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full" id="dot-export-extra" style="background:#f59e0b"></span>
+                  <span id="lbl-export-extra">Ebene 4 (.STL)</span>
+                </button>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <!-- Schritt-für-Schritt: vom Design zum Druck -->
+        <section class="bg-surface-850 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🖨️</span>
+            <h2 class="font-semibold text-sm text-white">So kommt dein Design auf den AD5X</h2>
+          </div>
+
+          <ol class="space-y-3 text-xs text-slate-300">
+            <li class="flex gap-2.5 bg-surface-800/60 p-3 rounded-xl border border-slate-700/60">
+              <span class="w-5 h-5 shrink-0 rounded-full bg-blue-500/20 text-blue-400 font-bold flex items-center justify-center text-[11px]">1</span>
+              <div>
+                <strong class="text-white block mb-0.5">.3MF-Datei speichern</strong>
+                Tippe oben auf <em>„4-Farben .3MF speichern“</em>. Die Datei landet im Ordner <strong>Downloads</strong> deines Geräts.
+              </div>
+            </li>
+
+            <li class="flex gap-2.5 bg-surface-800/60 p-3 rounded-xl border border-slate-700/60">
+              <span class="w-5 h-5 shrink-0 rounded-full bg-blue-500/20 text-blue-400 font-bold flex items-center justify-center text-[11px]">2</span>
+              <div>
+                <strong class="text-white block mb-0.5">Sicherer Weg: Flash Studio am Laptop</strong>
+                Öffne <strong>Flash Studio Desktop</strong>, lade die .3MF-Datei und weise in der Objektliste jedem Teil (Körper, Deckel, Zierteil, bei Foto &amp; Formen Ebene 1–4) das passende Filament 1–4 zu. Dann slicen und per WLAN oder USB-Stick an den AD5X schicken.
+              </div>
+            </li>
+
+            <li class="flex gap-2.5 bg-surface-800/60 p-3 rounded-xl border border-slate-700/60">
+              <span class="w-5 h-5 shrink-0 rounded-full bg-blue-500/20 text-blue-400 font-bold flex items-center justify-center text-[11px]">3</span>
+              <div>
+                <strong class="text-white block mb-0.5">Zum Ausprobieren: Flash Studio Mobile</strong>
+                Ob die Handy-App eigene .3MF-Dateien annimmt, ist noch ungetestet. Teste es mit einem kleinen Teil – klappt es nicht, nimm Schritt 2.
+              </div>
+            </li>
+
+            <li class="flex gap-2.5 bg-surface-800/60 p-3 rounded-xl border border-slate-700/60">
+              <span class="w-5 h-5 shrink-0 rounded-full bg-blue-500/20 text-blue-400 font-bold flex items-center justify-center text-[11px]">4</span>
+              <div>
+                <strong class="text-white block mb-0.5">Alternative: einzelne STL-Dateien</strong>
+                Lade alle Teile (Körper, Deckel, Zierteil oder Ebene 1–4) gemeinsam in den Slicer. Fragt er, ob es <em>ein Objekt mit mehreren Teilen</em> sein soll: Ja. Reihenfolge: wie in der Liste, Ebene 1 zuerst.
+              </div>
+            </li>
+          </ol>
+        </section>
+
+      </div>
+
+    </aside>
+  </div>
+
+  <!-- UNTERE MOBILE TAB-NAVIGATION (Nur auf Smartphone/Tablet unter lg sichtbar) -->
+  <nav class="lg:hidden shrink-0 bg-surface-900/95 backdrop-blur-md border-t border-slate-800 px-2 pt-1.5 pb-safe z-30">
+    <div class="grid grid-cols-4 gap-1">
+      <button type="button" data-mobile-tab="preview" class="mobile-tab-btn active flex flex-col items-center justify-center py-1.5 rounded-xl text-blue-400 bg-blue-500/10 transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+        </svg>
+        <span class="text-[11px] font-semibold">3D-Vorschau</span>
+      </button>
+
+      <button type="button" data-mobile-tab="customize" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+        </svg>
+        <span class="text-[11px] font-medium">Anpassen</span>
+      </button>
+
+      <button type="button" data-mobile-tab="colors" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4.098 19.902a3.75 3.75 0 005.304 0l6.401-6.402M6.75 21A3.75 3.75 0 013 17.25V4.125C3 3.504 3.504 3 4.125 3h5.25c.621 0 1.125.504 1.125 1.125v4.072M6.75 21a3.75 3.75 0 003.75-3.75V8.197M6.75 21h13.125c.621 0 1.125-.504 1.125-1.125v-5.25c0-.621-.504-1.125-1.125-1.125h-4.072M10.5 8.197l2.88-2.88c.438-.439 1.15-.439 1.59 0l3.712 3.713c.44.44.44 1.152 0 1.59l-2.879 2.88M6.75 17.25h.008v.008H6.75v-.008z" />
+        </svg>
+        <span class="text-[11px] font-medium">4 Farben</span>
+      </button>
+
+      <button type="button" data-mobile-tab="print" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+        </svg>
+        <span class="text-[11px] font-medium">Drucken</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Three.js & App-Logik -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+    import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+    // =========================================================================
+    // 1. ZENTRALER APP-ZUSTAND (STATE)
+    // =========================================================================
+    const state = {
+      shape: 'oval_box', // 'oval_box' | 'rect_box' | 'name_tag'
+      viewMode: 'assembled', // 'assembled' | 'printbed'
+      activeMobileTab: 'preview', // 'preview' | 'customize' | 'colors' | 'print'
+      explode: 12, // mm Anhebung des Deckels in der Vorschau
+
+      // AD5X 4-Farben-Magazine
+      slots: ['#242933', '#ef4444', '#f8fafc', '#f59e0b'],
+      assignments: {
+        body: 0,
+        lid: 1,
+        accent: 2,
+        extra: 3,
+      },
+
+      // Parameter: Ovale Box (Standard: 6 Zigaretten, 84mm)
+      oval: {
+        preset: 'std6',
+        width: 54,     // Außenbreite (mm)
+        depth: 20,     // Außentiefe (mm)
+        height: 92,    // Gesamthöhe inkl. Deckel (mm)
+        closure: 'snap', // 'snap' | 'friction'
+        tolerance: 0.25, // Spiel zwischen Innenlippe und Deckel (mm)
+        stripe: true,
+        text: 'AD5X',
+      },
+
+      // Parameter: Rechteckige Box
+      rect: {
+        width: 80,
+        depth: 55,
+        height: 45,
+        radius: 6,
+        hasLid: true,
+      },
+
+      // Parameter: Etikett / Namensschild
+      tag: {
+        text: 'WERKZEUG',
+        width: 85,
+        height: 28,
+        hole: true,
+      },
+
+      // Parameter: Becher / Stiftehalter (rund)
+      cup: {
+        diameter: 80,
+        height: 100,
+        wall: 2,
+        stripe: true,
+      },
+
+      // Parameter: Sortierbox mit Fächern
+      organizer: {
+        width: 120,
+        depth: 80,
+        height: 35,
+        cols: 3,
+        rows: 2,
+        rim: true,
+      },
+
+      // Parameter: Schale / Tablett
+      tray: {
+        width: 160,
+        depth: 110,
+        height: 22,
+        wall: 2.4,
+        round: false,
+        rim: true,
+      },
+
+      // Parameter: Vase (ein Stück, Drehkörper)
+      vase: {
+        height: 120,
+        base: 55,
+        belly: 85,
+        top: 50,
+        bellyPos: 45,
+        wall: 2,
+        rim: true,
+      },
+
+      // Parameter: Foto & Formen (flaches Design mit bis zu 4 Farben)
+      flat: {
+        source: 'star',   // 'photo' | 'star' | 'circle' | 'heart' | 'tree' | 'polygon'
+        starPoints: 5,
+        starInner: 42,
+        polyN: 6,
+        mode: 'cutout',   // 'cutout' (Motiv mit Farben) | 'tone' (Hell / Dunkel)
+        colors: 3,
+        removeBg: true,
+        tol: 48,
+        thr: 128,
+        invert: false,
+        res: 150,
+        smooth: 1,
+        round: 2,
+        minArea: 6,
+        width: 80,
+        baseThick: 2.4,
+        layerThick: 0.8,
+        border: true,
+        borderMm: 3,
+        eyelet: false,
+        eyeletX: 50,
+        eyeletR: 2.5,
+      }
+    };
+
+    // =========================================================================
+    // 2. HILFSFUNKTIONEN FÜR UI-BENACHRICHTIGUNGEN
+    // =========================================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'success'
+        ? 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100'
+        : 'bg-amber-950/95 border-amber-500/40 text-amber-100';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-300 transform translate-y-2 opacity-0 ${colors}`;
+      toast.innerHTML = `
+        <span class="text-base">${type === 'success' ? '✅' : '⚠️'}</span>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 3. PROZEDURALER 3D-BLOCKSCHRIFT-GENERATOR (OHNE EXTERNE FONT-DATEIEN)
+    //    Erzeugt saubere, druckbare 3D-Buchstaben als Box-Segmente
+    // =========================================================================
+    const GLYPHS = {
+      'A': [[0,0,0.2,1],[0.8,0,0.2,1],[0,0.8,1,0.2],[0,0.4,1,0.2]],
+      'B': [[0,0,0.2,1],[0,0.8,0.85,0.2],[0,0.42,0.85,0.18],[0,0,0.85,0.2],[0.8,0.55,0.2,0.35],[0.8,0.1,0.2,0.35]],
+      'C': [[0,0,0.2,1],[0,0.8,1,0.2],[0,0,1,0.2]],
+      'D': [[0,0,0.2,1],[0,0.8,0.85,0.2],[0,0,0.85,0.2],[0.8,0.12,0.2,0.76]],
+      'E': [[0,0,0.2,1],[0,0.8,1,0.2],[0,0.42,0.8,0.18],[0,0,1,0.2]],
+      'F': [[0,0,0.2,1],[0,0.8,1,0.2],[0,0.42,0.8,0.18]],
+      'G': [[0,0,0.2,1],[0,0.8,1,0.2],[0,0,1,0.2],[0.8,0,0.2,0.5],[0.5,0.35,0.5,0.18]],
+      'H': [[0,0,0.2,1],[0.8,0,0.2,1],[0,0.42,1,0.18]],
+      'I': [[0.4,0,0.2,1],[0.15,0.82,0.7,0.18],[0.15,0,0.7,0.18]],
+      'J': [[0.75,0.1,0.25,0.9],[0.1,0,0.8,0.2],[0,0.1,0.2,0.3]],
+      'K': [[0,0,0.2,1],[0.2,0.42,0.45,0.18],[0.6,0.55,0.22,0.45],[0.6,0,0.22,0.45]],
+      'L': [[0,0,0.2,1],[0,0,1,0.2]],
+      'M': [[0,0,0.2,1],[0.8,0,0.2,1],[0.2,0.6,0.2,0.3],[0.6,0.6,0.2,0.3],[0.4,0.45,0.2,0.3]],
+      'N': [[0,0,0.2,1],[0.8,0,0.2,1],[0.2,0.55,0.2,0.3],[0.4,0.35,0.2,0.3],[0.6,0.15,0.2,0.3]],
+      'O': [[0,0,0.2,1],[0.8,0,0.2,1],[0,0.8,1,0.2],[0,0,1,0.2]],
+      'P': [[0,0,0.2,1],[0,0.8,0.95,0.2],[0,0.42,0.95,0.18],[0.8,0.42,0.2,0.58]],
+      'Q': [[0,0.1,0.2,0.9],[0.8,0.1,0.2,0.9],[0,0.8,1,0.2],[0,0.1,1,0.2],[0.65,0,0.35,0.2]],
+      'R': [[0,0,0.2,1],[0,0.8,0.95,0.2],[0,0.42,0.95,0.18],[0.8,0.45,0.2,0.55],[0.65,0,0.25,0.45]],
+      'S': [[0,0.8,1,0.2],[0,0.45,0.2,0.55],[0,0.42,1,0.18],[0.8,0,0.2,0.55],[0,0,1,0.2]],
+      'T': [[0,0.8,1,0.2],[0.4,0,0.2,1]],
+      'U': [[0,0.1,0.2,0.9],[0.8,0.1,0.2,0.9],[0,0,1,0.2]],
+      'V': [[0,0.3,0.2,0.7],[0.8,0.3,0.2,0.7],[0.2,0.1,0.2,0.3],[0.6,0.1,0.2,0.3],[0.4,0,0.2,0.2]],
+      'W': [[0,0,0.2,1],[0.8,0,0.2,1],[0.4,0.15,0.2,0.45],[0.2,0,0.2,0.25],[0.6,0,0.2,0.25]],
+      'X': [[0,0.7,0.25,0.3],[0.75,0.7,0.25,0.3],[0.25,0.4,0.5,0.2],[0,0,0.25,0.3],[0.75,0,0.25,0.3]],
+      'Y': [[0,0.55,0.22,0.45],[0.78,0.55,0.22,0.45],[0.38,0,0.24,0.6]],
+      'Z': [[0,0.8,1,0.2],[0.65,0.55,0.35,0.25],[0.35,0.35,0.35,0.25],[0,0.15,0.35,0.25],[0,0,1,0.2]],
+      '0': [[0,0,0.2,1],[0.8,0,0.2,1],[0,0.8,1,0.2],[0,0,1,0.2]],
+      '1': [[0.42,0,0.22,1],[0.2,0.72,0.3,0.2],[0.2,0,0.65,0.18]],
+      '2': [[0,0.8,1,0.2],[0.8,0.45,0.2,0.55],[0,0.42,1,0.18],[0,0,0.2,0.55],[0,0,1,0.2]],
+      '3': [[0,0.8,1,0.2],[0.8,0,0.2,1],[0.2,0.42,0.8,0.18],[0,0,1,0.2]],
+      '4': [[0,0.42,0.2,0.58],[0.75,0,0.25,1],[0,0.42,1,0.18]],
+      '5': [[0,0.8,1,0.2],[0,0.45,0.2,0.55],[0,0.42,1,0.18],[0.8,0,0.2,0.55],[0,0,1,0.2]],
+      '6': [[0,0,0.2,1],[0,0.8,1,0.2],[0,0.42,1,0.18],[0.8,0,0.2,0.55],[0,0,1,0.2]],
+      '7': [[0,0.8,1,0.2],[0.78,0,0.22,1]],
+      '8': [[0,0,0.2,1],[0.8,0,0.2,1],[0,0.8,1,0.2],[0,0.42,1,0.18],[0,0,1,0.2]],
+      '9': [[0,0.45,0.2,0.55],[0.8,0,0.2,1],[0,0.8,1,0.2],[0,0.42,1,0.18],[0,0,1,0.2]],
+      '-': [[0.15,0.42,0.7,0.18]],
+      '.': [[0.38,0,0.24,0.22]],
+    };
+
+    function buildTextGeometry(rawText, maxWidth, maxHeight, thickness) {
+      const clean = (rawText || '').toUpperCase().trim();
+      if (!clean) return null;
+
+      const chars = clean.split('');
+      const charSpacing = 0.28;
+      const totalUnitsW = chars.length + (chars.length - 1) * charSpacing;
+
+      let charW = Math.min(maxWidth / totalUnitsW, maxHeight * 0.65);
+      let charH = charW * 1.45;
+      if (charH > maxHeight) {
+        charH = maxHeight;
+        charW = charH / 1.45;
+      }
+
+      const stepX = charW * (1 + charSpacing);
+      const totalW = chars.length * charW + (chars.length - 1) * (charW * charSpacing);
+      const startX = -totalW / 2;
+      const startY = -charH / 2;
+
+      const boxes = [];
+      chars.forEach((ch, idx) => {
+        const rects = GLYPHS[ch];
+        if (!rects) return;
+        const ox = startX + idx * stepX;
+        rects.forEach(([rx, ry, rw, rh]) => {
+          const w = Math.max(0.4, rw * charW);
+          const h = Math.max(0.4, rh * charH);
+          const geo = new THREE.BoxGeometry(w, h, thickness);
+          geo.translate(ox + rx * charW + w / 2, startY + ry * charH + h / 2, thickness / 2);
+          boxes.push(geo);
+        });
+      });
+
+      if (boxes.length === 0) return null;
+      const merged = mergeGeometries(boxes, false);
+      boxes.forEach(b => b.dispose());
+      return merged;
+    }
+
+    // =========================================================================
+    // 4. 3D-GEOMETRIE-GENERATOREN (WANDSTARKE, WASSERDICHTE DRUCKTEILE)
+    // =========================================================================
+
+    /**
+     * Erzeugt einen 2D-Stadium-Pfad (ovale Pillen-Form mit halbkreisförmigen Enden)
+     * Zentriert um (0, 0) in der XY-Ebene.
+     */
+    function createStadiumShape(width, depth, segments = 48) {
+      const w = Math.max(width, depth + 0.2);
+      const r = depth / 2;
+      const straight = (w - depth) / 2;
+
+      const shape = new THREE.Shape();
+      // Rechter Halbkreis unten nach oben
+      shape.absarc(straight, 0, r, -Math.PI / 2, Math.PI / 2, false);
+      // Linker Halbkreis oben nach unten
+      shape.absarc(-straight, 0, r, Math.PI / 2, (3 * Math.PI) / 2, false);
+      shape.closePath();
+      return shape;
+    }
+
+    /**
+     * Erzeugt einen hohlen Ring-Querschnitt (Stadium-Außenwand minus Stadium-Innenwand)
+     * und extrudiert ihn vertikal entlang Y (von yStart bis yStart + height).
+     */
+    function extrudeHollowStadium(outerW, outerD, innerW, innerD, height, yStart = 0, segments = 48) {
+      const outer = createStadiumShape(outerW, outerD, segments);
+      if (innerW > 1 && innerD > 1) {
+        const inner = createStadiumShape(innerW, innerD, segments);
+        // Loch-Pfad gegen den Uhrzeigersinn für saubere Normalen
+        const holePath = new THREE.Path(inner.getPoints(segments).reverse());
+        outer.holes.push(holePath);
+      }
+
+      const geo = new THREE.ExtrudeGeometry(outer, {
+        depth: height,
+        bevelEnabled: false,
+        curveSegments: segments,
+        steps: 1,
+      });
+
+      // ExtrudeGeometry extrudiert entlang +Z; drehen sodass Y nach oben zeigt:
+      // rotateX(-PI/2) macht +Y zu -Z und +Z zu +Y -> y geht von 0 bis +height!
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, yStart, 0);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    /**
+     * Baut die komplette Ovale Box (Zigaretten-Etui) inkl. Schnapp-Lippe, Deckel & Zierteilen
+     */
+    function generateOvalBoxParts() {
+      const { width, depth, height, closure, tolerance, stripe, text } = state.oval;
+      const wall = 1.8;          // Stabile Wandstärke für 0.4mm Düse (4-5 Bahnen)
+      const floorThick = 2.0;    // Solider Boden
+      const roofThick = 2.0;     // Solides Deckel-Dach
+      const lipHeight = 9.0;     // Stecktiefe des Deckels
+      const lidOuterH = lipHeight + roofThick; // Gesamthöhe Deckel (11 mm)
+      const bodyOuterH = Math.max(25, height - roofThick); // Körperhöhe bis Oberkante Lippe
+      const bodyMainH = bodyOuterH - lipHeight; // Sichtbarer unterer Körperteil
+
+      const innerW = width - 2 * wall;
+      const innerD = depth - 2 * wall;
+
+      // 1. BOX-KÖRPER GEOMETRIEN
+      const bodyParts = [];
+
+      // Bodenplatte (vollflächig)
+      const floorGeo = extrudeHollowStadium(width, depth, 0, 0, floorThick, 0);
+      bodyParts.push(floorGeo);
+
+      // Hauptwand des Körpers (von floorThick bis bodyMainH)
+      const mainWallH = Math.max(5, bodyMainH - floorThick);
+      const mainWallGeo = extrudeHollowStadium(width, depth, innerW, innerD, mainWallH, floorThick);
+      bodyParts.push(mainWallGeo);
+
+      // Verjüngte Steck-Lippe oben am Körper (damit Deckel bündig außen abschließt!)
+      // Außenmaß der Lippe = width - 2*wall_lid - 2*tolerance
+      const lidWall = 1.15;
+      const lipOuterW = width - 2 * lidWall - 2 * tolerance;
+      const lipOuterD = depth - 2 * lidWall - 2 * tolerance;
+      const lipGeo = extrudeHollowStadium(lipOuterW, lipOuterD, innerW, innerD, lipHeight, bodyMainH);
+      bodyParts.push(lipGeo);
+
+      // Optionaler Einrast-Wulst (Click-Fit) auf halber Höhe der Stecklippe
+      if (closure === 'snap') {
+        const beadW = lipOuterW + 0.36;
+        const beadD = lipOuterD + 0.36;
+        const beadGeo = extrudeHollowStadium(beadW, beadD, innerW, innerD, 1.4, bodyMainH + lipHeight * 0.48);
+        bodyParts.push(beadGeo);
+      }
+
+      const bodyGeometry = mergeGeometries(bodyParts, false);
+      bodyParts.forEach(g => g.dispose());
+
+      // 2. DECKEL GEOMETRIEN (im lokalen Koordinatensystem: Dach oben bei y = lidOuterH, Öffnung unten bei y = 0)
+      const lidParts = [];
+      const lidInnerW = lipOuterW + 2 * tolerance;
+      const lidInnerD = lipOuterD + 2 * tolerance;
+
+      // Seitenwand des Deckels (von y = 0 bis lipHeight)
+      const lidWallGeo = extrudeHollowStadium(width, depth, lidInnerW, lidInnerD, lipHeight, 0);
+      lidParts.push(lidWallGeo);
+
+      // Dachplatte des Deckels (von y = lipHeight bis lidOuterH)
+      const lidRoofGeo = extrudeHollowStadium(width, depth, 0, 0, roofThick, lipHeight);
+      lidParts.push(lidRoofGeo);
+
+      const lidGeometry = mergeGeometries(lidParts, false);
+      lidParts.forEach(g => g.dispose());
+
+      // 3. ZIERSTREIFEN & SCHRIFT (separates Objekt für Farbe 3!)
+      const accentParts = [];
+
+      if (stripe) {
+        const stripeH = 3.2;
+        const stripeY = bodyMainH * 0.52;
+        const stripeGeo = extrudeHollowStadium(width + 0.5, depth + 0.5, width - 0.4, depth - 0.4, stripeH, stripeY);
+        accentParts.push({ geo: stripeGeo, attachedTo: 'body' });
+      }
+
+      if (text && text.trim().length > 0) {
+        const textDepth = 0.8;
+        const textGeo = buildTextGeometry(text, width * 0.68, depth * 0.52, textDepth);
+        if (textGeo) {
+          // Text bündig ins Deckeldach einlassen (in XY -> XZ drehen). Der Deckel wird
+          // kopfüber gedruckt, der Text liegt dadurch auf der Bauplatte statt darunter.
+          textGeo.rotateX(-Math.PI / 2);
+          textGeo.translate(0, lidOuterH - textDepth, 0);
+          accentParts.push({ geo: textGeo, attachedTo: 'lid' });
+        }
+      }
+
+      return {
+        bodyGeometry,
+        lidGeometry,
+        accentParts,
+        metrics: {
+          width,
+          depth,
+          totalHeight: height,
+          bodyMainH,
+          lidOuterH,
+          wallThickness: wall,
+        }
+      };
+    }
+
+    /**
+     * Erzeugt eine abgerundete rechteckige 2D-Form
+     */
+    function createRoundedRectShape(w, d, r) {
+      const radius = Math.min(r, w / 2 - 0.2, d / 2 - 0.2);
+      const x = -w / 2;
+      const y = -d / 2;
+      const shape = new THREE.Shape();
+      shape.moveTo(x + radius, y);
+      shape.lineTo(x + w - radius, y);
+      shape.quadraticCurveTo(x + w, y, x + w, y + radius);
+      shape.lineTo(x + w, y + d - radius);
+      shape.quadraticCurveTo(x + w, y + d, x + w - radius, y + d);
+      shape.lineTo(x + radius, y + d);
+      shape.quadraticCurveTo(x, y + d, x, y + d - radius);
+      shape.lineTo(x, y + radius);
+      shape.quadraticCurveTo(x, y, x + radius, y);
+      return shape;
+    }
+
+    function extrudeHollowRect(outerW, outerD, innerW, innerD, rOuter, rInner, height, yStart = 0) {
+      const outer = createRoundedRectShape(outerW, outerD, rOuter);
+      if (innerW > 2 && innerD > 2) {
+        const inner = createRoundedRectShape(innerW, innerD, Math.max(1, rInner));
+        const hole = new THREE.Path(inner.getPoints(24).reverse());
+        outer.holes.push(hole);
+      }
+      const geo = new THREE.ExtrudeGeometry(outer, {
+        depth: height,
+        bevelEnabled: false,
+        curveSegments: 24,
+      });
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, yStart, 0);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    /**
+     * Baut die Rechteckige Aufbewahrungsbox
+     */
+    function generateRectBoxParts() {
+      const { width, depth, height, radius, hasLid } = state.rect;
+      const wall = 2.0;
+      const floorThick = 2.0;
+      const lidH = hasLid ? 7.0 : 0;
+      const lipH = hasLid ? 5.0 : 0;
+      const bodyMainH = hasLid ? Math.max(15, height - 2.0 - lipH) : height;
+
+      const innerW = width - 2 * wall;
+      const innerD = depth - 2 * wall;
+      const innerR = Math.max(1, radius - wall);
+
+      const bodyParts = [];
+      bodyParts.push(extrudeHollowRect(width, depth, 0, 0, radius, 0, floorThick, 0));
+      bodyParts.push(extrudeHollowRect(width, depth, innerW, innerD, radius, innerR, bodyMainH - floorThick, floorThick));
+
+      let lidGeometry = null;
+      if (hasLid) {
+        const lidWall = 1.2;
+        const tol = 0.25;
+        const lipW = width - 2 * lidWall - 2 * tol;
+        const lipD = depth - 2 * lidWall - 2 * tol;
+        const lipR = Math.max(1, radius - lidWall - tol);
+        bodyParts.push(extrudeHollowRect(lipW, lipD, innerW, innerD, lipR, innerR, lipH, bodyMainH));
+
+        const lidParts = [];
+        lidParts.push(extrudeHollowRect(width, depth, lipW + 2 * tol, lipD + 2 * tol, radius, lipR + tol, lipH, 0));
+        lidParts.push(extrudeHollowRect(width, depth, 0, 0, radius, 0, 2.0, lipH));
+        lidGeometry = mergeGeometries(lidParts, false);
+        lidParts.forEach(g => g.dispose());
+      }
+
+      const bodyGeometry = mergeGeometries(bodyParts, false);
+      bodyParts.forEach(g => g.dispose());
+
+      // Dezenter umlaufender Farbrand als Zierteil
+      const accentGeo = extrudeHollowRect(width + 0.5, depth + 0.5, width - 0.3, depth - 0.3, radius + 0.25, radius, 2.6, bodyMainH * 0.55);
+
+      return {
+        bodyGeometry,
+        lidGeometry,
+        accentParts: [{ geo: accentGeo, attachedTo: 'body' }],
+        metrics: {
+          width,
+          depth,
+          totalHeight: height,
+          bodyMainH,
+          lidOuterH: lidH,
+          wallThickness: wall,
+        }
+      };
+    }
+
+    /**
+     * Baut das mehrfarbige Etikett / Namensschild
+     */
+    function generateNameTagParts() {
+      const { text, width, height, hole } = state.tag;
+      const baseThick = 2.4;
+      const borderThick = 1.0;
+      const radius = Math.min(6, height / 2 - 0.5);
+
+      // Basisplatte (ggf. mit Loch links)
+      const baseShape = createRoundedRectShape(width, height, radius);
+      if (hole) {
+        const holePath = new THREE.Path();
+        const holeR = Math.min(2.6, height * 0.14);
+        const holeX = -width / 2 + radius + holeR + 1.5;
+        holePath.absarc(holeX, 0, holeR, 0, Math.PI * 2, true);
+        baseShape.holes.push(holePath);
+      }
+
+      const bodyGeometry = new THREE.ExtrudeGeometry(baseShape, {
+        depth: baseThick,
+        bevelEnabled: false,
+        curveSegments: 24,
+      });
+      bodyGeometry.rotateX(-Math.PI / 2);
+      bodyGeometry.computeVertexNormals();
+
+      // Rahmen (Farbe 2) + erhabener Text (Farbe 3)
+      const borderGeo = extrudeHollowRect(width, height, width - 3.6, height - 3.6, radius, Math.max(1, radius - 1.8), borderThick, baseThick);
+
+      const accentParts = [];
+      const textAreaW = hole ? width - 16 : width - 10;
+      const textGeo = buildTextGeometry(text || 'AD5X', textAreaW, height * 0.52, 1.0);
+      if (textGeo) {
+        textGeo.rotateX(-Math.PI / 2);
+        textGeo.translate(hole ? 3.5 : 0, baseThick, 0);
+        accentParts.push({ geo: textGeo, attachedTo: 'body' });
+      }
+
+      return {
+        bodyGeometry,
+        lidGeometry: borderGeo, // Rahmen nutzt Farbe 2
+        accentParts,
+        metrics: {
+          width,
+          depth: height,
+          totalHeight: baseThick + borderThick,
+          bodyMainH: 0,
+          lidOuterH: baseThick + borderThick,
+          wallThickness: 2.4,
+          isFlatTag: true,
+        }
+      };
+    }
+
+    // =========================================================================
+    // 4b. WEITERE KÖRPER: BECHER, SORTIERBOX, SCHALE, VASE
+    //     Farbteile ersetzen das Wandstück an ihrer Stelle (kein Überlappen),
+    //     damit der Slicer sie sauber als eigenes Teil behandeln kann.
+    // =========================================================================
+    function extrudeHollowAny(kind, outerW, outerD, innerW, innerD, radius, wall, height, yStart = 0) {
+      if (kind === 'oval') {
+        return extrudeHollowStadium(outerW, outerD, innerW, innerD, height, yStart);
+      }
+      return extrudeHollowRect(outerW, outerD, innerW, innerD, radius, Math.max(1, radius - wall), height, yStart);
+    }
+
+    function boxPart(w, h, d, cx, cy, cz) {
+      const geo = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+      geo.translate(cx, cy, cz);
+      return geo;
+    }
+
+    function mergeAndFree(parts) {
+      const merged = mergeGeometries(parts, false);
+      parts.forEach(g => g.dispose());
+      return merged;
+    }
+
+    /** Becher / Stiftehalter: runder Hohlzylinder, optional mit Farbband */
+    function generateCupParts() {
+      const { diameter, height, wall, stripe } = state.cup;
+      const floorThick = Math.max(2, wall);
+      const innerD = diameter - 2 * wall;
+      const bodyParts = [];
+      const accentParts = [];
+
+      bodyParts.push(extrudeHollowStadium(diameter, diameter, 0, 0, floorThick, 0));
+
+      const stripeH = 6;
+      if (stripe && height >= 30) {
+        const sY = Math.max(floorThick + 4, Math.min(height * 0.45, height - stripeH - 4));
+        bodyParts.push(extrudeHollowStadium(diameter, diameter, innerD, innerD, sY - floorThick, floorThick));
+        accentParts.push({
+          geo: extrudeHollowStadium(diameter, diameter, innerD, innerD, stripeH, sY),
+          attachedTo: 'body',
+        });
+        bodyParts.push(extrudeHollowStadium(diameter, diameter, innerD, innerD, height - sY - stripeH, sY + stripeH));
+      } else {
+        bodyParts.push(extrudeHollowStadium(diameter, diameter, innerD, innerD, height - floorThick, floorThick));
+      }
+
+      const ml = Math.PI * Math.pow(innerD / 2, 2) * (height - floorThick) / 1000;
+
+      return {
+        bodyGeometry: mergeAndFree(bodyParts),
+        lidGeometry: null,
+        accentParts,
+        metrics: {
+          width: diameter,
+          depth: diameter,
+          totalHeight: height,
+          bodyMainH: height,
+          lidOuterH: 0,
+          wallThickness: wall,
+          info: `Fassungsvermögen ca. ${Math.round(ml)} ml`,
+        }
+      };
+    }
+
+    /** Sortierbox: Rechteckwanne mit einstellbaren Fächern */
+    function generateOrganizerParts() {
+      const { width, depth, height, cols, rows, rim } = state.organizer;
+      const wall = 1.8;
+      const divT = 1.6;
+      const floorThick = 2.0;
+      const radius = 4;
+      const innerW = width - 2 * wall;
+      const innerD = depth - 2 * wall;
+      const innerR = Math.max(1, radius - wall);
+      const rimH = rim ? 2.5 : 0;
+
+      const bodyParts = [];
+      const accentParts = [];
+
+      bodyParts.push(extrudeHollowRect(width, depth, 0, 0, radius, 0, floorThick, 0));
+      bodyParts.push(extrudeHollowRect(width, depth, innerW, innerD, radius, innerR, height - floorThick - rimH, floorThick));
+      if (rim) {
+        accentParts.push({
+          geo: extrudeHollowRect(width, depth, innerW, innerD, radius, innerR, rimH, height - rimH),
+          attachedTo: 'body',
+        });
+      }
+
+      // Trennwände: etwas niedriger als der Rand, ragen 0,2 mm in Boden und Wände (sauberer Verbund)
+      const divH = (height - floorThick) * 0.8;
+      const cellW = (innerW - (cols - 1) * divT) / cols;
+      const cellD = (innerD - (rows - 1) * divT) / rows;
+      const divCy = floorThick - 0.2 + (divH + 0.2) / 2;
+
+      for (let i = 1; i < cols; i++) {
+        const x = -innerW / 2 + i * cellW + (i - 0.5) * divT;
+        bodyParts.push(boxPart(divT, divH + 0.2, innerD + 0.4, x, divCy, 0));
+      }
+      for (let j = 1; j < rows; j++) {
+        const z = -innerD / 2 + j * cellD + (j - 0.5) * divT;
+        bodyParts.push(boxPart(innerW + 0.4, divH + 0.2, divT, 0, divCy, z));
+      }
+
+      return {
+        bodyGeometry: mergeAndFree(bodyParts),
+        lidGeometry: null,
+        accentParts,
+        metrics: {
+          width,
+          depth,
+          totalHeight: height,
+          bodyMainH: height,
+          lidOuterH: 0,
+          wallThickness: wall,
+          info: `${cols * rows} ${cols * rows === 1 ? 'Fach' : 'Fächer'}, je ca. ${Math.round(cellW)} × ${Math.round(cellD)} mm`,
+        }
+      };
+    }
+
+    /** Schale / Tablett: flache Wanne, rechteckig oder oval */
+    function generateTrayParts() {
+      const { width, depth, height, wall, round, rim } = state.tray;
+      const kind = round ? 'oval' : 'rect';
+      const W = round ? Math.max(width, depth + 0.2) : width;
+      const radius = round ? depth / 2 : Math.min(10, depth / 2 - 1);
+      const floorThick = 2.4;
+      const innerW = W - 2 * wall;
+      const innerD = depth - 2 * wall;
+      const rimH = rim ? Math.min(4, height - floorThick - 2) : 0;
+
+      const bodyParts = [];
+      const accentParts = [];
+
+      bodyParts.push(extrudeHollowAny(kind, W, depth, 0, 0, radius, wall, floorThick, 0));
+      bodyParts.push(extrudeHollowAny(kind, W, depth, innerW, innerD, radius, wall, height - floorThick - rimH, floorThick));
+      if (rimH > 0) {
+        accentParts.push({
+          geo: extrudeHollowAny(kind, W, depth, innerW, innerD, radius, wall, rimH, height - rimH),
+          attachedTo: 'body',
+        });
+      }
+
+      return {
+        bodyGeometry: mergeAndFree(bodyParts),
+        lidGeometry: null,
+        accentParts,
+        metrics: {
+          width: W,
+          depth,
+          totalHeight: height,
+          bodyMainH: height,
+          lidOuterH: 0,
+          wallThickness: wall,
+        }
+      };
+    }
+
+    /** Vase: Radius entlang der Höhe t (0..1), weich zwischen Fuß, Bauch und Öffnung */
+    function vaseRadiusAt(t, p) {
+      const ease = u => 0.5 - 0.5 * Math.cos(Math.PI * u);
+      if (t <= p.bp) {
+        return p.rb + (p.rbelly - p.rb) * ease(t / p.bp);
+      }
+      return p.rbelly + (p.rtop - p.rbelly) * ease((t - p.bp) / (1 - p.bp));
+    }
+
+    /**
+     * Geschlossenes Profil [radius, höhe] für LatheGeometry.
+     * Reihenfolge: außen aufwärts, oben nach innen, innen abwärts -> Normalen zeigen nach außen.
+     */
+    function vaseProfilePoints(p, H, t0, t1, wall, floorH, withFloor, n) {
+      const outer = [];
+      const inner = [];
+      for (let i = 0; i <= n; i++) {
+        const t = t0 + (t1 - t0) * i / n;
+        const ro = vaseRadiusAt(t, p);
+        outer.push([ro, t * H]);
+        inner.push([Math.max(0.5, ro - wall), t * H]);
+      }
+      const pts = [];
+      if (withFloor) {
+        pts.push([0, 0]);
+        outer.forEach(q => pts.push(q));
+        for (let i = n; i >= 0; i--) {
+          if (inner[i][1] > floorH + 0.05) pts.push(inner[i]);
+        }
+        pts.push([Math.max(0.5, vaseRadiusAt(floorH / H, p) - wall), floorH]);
+        pts.push([0, floorH]);
+      } else {
+        outer.forEach(q => pts.push(q));
+        for (let i = n; i >= 0; i--) pts.push(inner[i]);
+        pts.push(outer[0]);
+      }
+      return pts;
+    }
+
+    function vaseMaxOverhangDeg(p, H) {
+      const N = 240;
+      let maxSlope = 0;
+      let prev = vaseRadiusAt(0, p);
+      for (let i = 1; i <= N; i++) {
+        const r = vaseRadiusAt(i / N, p);
+        maxSlope = Math.max(maxSlope, (r - prev) / (H / N));
+        prev = r;
+      }
+      return Math.atan(maxSlope) * 180 / Math.PI;
+    }
+
+    function latheFromPoints(points) {
+      return new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 72);
+    }
+
+    /** Vase: ein Drehkörper mit Boden, optional farbigem Band oben */
+    function generateVaseParts() {
+      const { height: H, base, belly, top, bellyPos, wall, rim } = state.vase;
+      const p = { rb: base / 2, rbelly: belly / 2, rtop: top / 2, bp: bellyPos / 100 };
+      const floorH = 3;
+      const bandH = rim ? Math.min(10, H * 0.15) : 0;
+      const tc = rim ? 1 - bandH / H : 1;
+      const nLow = Math.max(8, Math.round(60 * tc));
+
+      const bodyGeometry = latheFromPoints(vaseProfilePoints(p, H, 0, tc, wall, floorH, true, nLow));
+      const accentParts = [];
+      if (rim) {
+        accentParts.push({
+          geo: latheFromPoints(vaseProfilePoints(p, H, tc, 1, wall, floorH, false, 12)),
+          attachedTo: 'body',
+        });
+      }
+
+      const angle = vaseMaxOverhangDeg(p, H);
+      const tooSteep = angle > 45;
+      const maxD = Math.max(base, belly, top);
+
+      return {
+        bodyGeometry,
+        lidGeometry: null,
+        accentParts,
+        metrics: {
+          width: maxD,
+          depth: maxD,
+          totalHeight: H,
+          bodyMainH: H,
+          lidOuterH: 0,
+          wallThickness: wall,
+          supportsNote: tooSteep
+            ? `Überhang ${Math.round(angle)}° ist zu steil. Bauch kleiner oder Bauchhöhe größer wählen.`
+            : `Größter Überhang ${Math.round(angle)}° – ohne Stützen druckbar`,
+          supportsWarn: tooSteep,
+        }
+      };
+    }
+
+    // =========================================================================
+    // 4c. FOTO & FORMEN: reine Rechenfunktionen (ohne DOM, ohne three)
+    //     Bild/Form -> Farbfeld (Labels) -> Umrisse -> Polygone
+    // =========================================================================
+    function shapePoints(kind, p) {
+      const pts = [];
+      if (kind === 'circle') {
+        for (let i = 0; i < 160; i++) {
+          const a = i * 2 * Math.PI / 160;
+          pts.push([0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]);
+        }
+      } else if (kind === 'star') {
+        const n = Math.max(3, Math.round(p.starPoints));
+        const inner = p.starInner / 100;
+        for (let i = 0; i < 2 * n; i++) {
+          const a = -Math.PI / 2 + i * Math.PI / n;
+          const r = i % 2 === 0 ? 1 : inner;
+          pts.push([0.5 + 0.5 * r * Math.cos(a), 0.5 + 0.5 * r * Math.sin(a)]);
+        }
+      } else if (kind === 'polygon') {
+        const n = Math.max(3, Math.round(p.polyN));
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + i * 2 * Math.PI / n;
+          pts.push([0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]);
+        }
+      } else if (kind === 'heart') {
+        const raw = [];
+        for (let i = 0; i < 200; i++) {
+          const t = i * 2 * Math.PI / 200;
+          const x = 16 * Math.pow(Math.sin(t), 3);
+          const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+          raw.push([x, y]);
+        }
+        const xs = raw.map(q => q[0]);
+        const ys = raw.map(q => q[1]);
+        const minX = Math.min(...xs), maxX = Math.max(...xs);
+        const minY = Math.min(...ys), maxY = Math.max(...ys);
+        const s = 1 / Math.max(maxX - minX, maxY - minY);
+        const ox = (1 - (maxX - minX) * s) / 2;
+        const oy = (1 - (maxY - minY) * s) / 2;
+        raw.forEach(([x, y]) => pts.push([(x - minX) * s + ox, (y - minY) * s + oy]));
+      } else if (kind === 'tree') {
+        return [
+          [0.50, 0.02], [0.72, 0.34], [0.62, 0.34], [0.82, 0.62], [0.68, 0.62], [0.92, 0.88],
+          [0.58, 0.88], [0.58, 1.00], [0.42, 1.00], [0.42, 0.88], [0.08, 0.88], [0.32, 0.62],
+          [0.18, 0.62], [0.38, 0.34], [0.28, 0.34],
+        ];
+      }
+      return pts;
+    }
+
+    /** Füllt ein Polygon (Punkte 0..1) in ein w×h-Raster (gerade-ungerade-Regel) */
+    function fillPolygonMask(pts, w, h) {
+      const mask = new Uint8Array(w * h);
+      const P = pts.map(([x, y]) => [x * w, y * h]);
+      const n = P.length;
+      for (let row = 0; row < h; row++) {
+        const yc = row + 0.5;
+        const xs = [];
+        for (let i = 0; i < n; i++) {
+          const a = P[i];
+          const b = P[(i + 1) % n];
+          if ((a[1] <= yc && b[1] > yc) || (b[1] <= yc && a[1] > yc)) {
+            xs.push(a[0] + (yc - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
+          }
+        }
+        xs.sort((m, q) => m - q);
+        for (let k = 0; k + 1 < xs.length; k += 2) {
+          const x0 = Math.max(0, Math.ceil(xs[k] - 0.5));
+          const x1 = Math.min(w - 1, Math.floor(xs[k + 1] - 0.5));
+          for (let x = x0; x <= x1; x++) mask[row * w + x] = 1;
+        }
+      }
+      return mask;
+    }
+
+    function labelsFromMask(mask) {
+      const lab = new Int8Array(mask.length).fill(-1);
+      for (let i = 0; i < mask.length; i++) if (mask[i]) lab[i] = 0;
+      return lab;
+    }
+
+    /**
+     * k-Means auf RGB, Cluster nach Helligkeit sortiert (0 = dunkelster).
+     * Die Palette wird nur aus Pixeln in einfarbigen Bereichen bestimmt (weiche Kanten mit Mischfarben
+     * würden sie verziehen); danach bekommt jedes Pixel die nächste Palettenfarbe.
+     */
+    function kmeansLabels(idx, rgba, k, w) {
+      const m = idx.length;
+      if (k === 1 || m === 0) return new Uint8Array(m);
+      const total = rgba.length / 4;
+      const L1 = (p, q) => Math.abs(rgba[p * 4] - rgba[q * 4]) + Math.abs(rgba[p * 4 + 1] - rgba[q * 4 + 1]) + Math.abs(rgba[p * 4 + 2] - rgba[q * 4 + 2]);
+      const flat = [];
+      for (let j = 0; j < m; j++) {
+        const p = idx[j];
+        const x = p % w;
+        if ((x > 0 && L1(p, p - 1) > 36) || (x < w - 1 && L1(p, p + 1) > 36) ||
+            (p >= w && L1(p, p - w) > 36) || (p + w < total && L1(p, p + w) > 36)) continue;
+        flat.push(p);
+      }
+      const train = flat.length >= Math.max(30, 0.15 * m) ? flat : Array.from(idx);
+      const n = train.length;
+
+      // Startfarben: häufige Farben (grobe Farbtöpfe), dann jeweils die am weitesten entfernte
+      const bins = new Map();
+      for (let j = 0; j < n; j++) {
+        const p = train[j];
+        const r = rgba[p * 4], g = rgba[p * 4 + 1], b = rgba[p * 4 + 2];
+        const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+        let e = bins.get(key);
+        if (!e) { e = [0, 0, 0, 0]; bins.set(key, e); }
+        e[0] += r; e[1] += g; e[2] += b; e[3]++;
+      }
+      const all = [];
+      bins.forEach(e => all.push([e[0] / e[3], e[1] / e[3], e[2] / e[3], e[3]]));
+      all.sort((a, b) => b[3] - a[3]);
+      const minCount = Math.max(3, Math.round(0.005 * n));
+      let cand = all.filter(c => c[3] >= minCount);
+      if (cand.length < k) cand = all;
+      const cen = [[cand[0][0], cand[0][1], cand[0][2]]];
+      while (cen.length < k) {
+        let best = null;
+        let bd = -1;
+        for (const c of cand) {
+          let md = Infinity;
+          for (const q of cen) {
+            const d = (c[0] - q[0]) ** 2 + (c[1] - q[1]) ** 2 + (c[2] - q[2]) ** 2;
+            if (d < md) md = d;
+          }
+          if (md > bd) { bd = md; best = c; }
+        }
+        cen.push([best[0], best[1], best[2]]);
+      }
+
+      const nearest = (p) => {
+        const r = rgba[p * 4], g = rgba[p * 4 + 1], b = rgba[p * 4 + 2];
+        let best = 0;
+        let bd = Infinity;
+        for (let c = 0; c < k; c++) {
+          const d = (r - cen[c][0]) ** 2 + (g - cen[c][1]) ** 2 + (b - cen[c][2]) ** 2;
+          if (d < bd) { bd = d; best = c; }
+        }
+        return best;
+      };
+      const asgT = new Uint8Array(n);
+      for (let it = 0; it < 10; it++) {
+        let changed = false;
+        const sum = Array.from({ length: k }, () => [0, 0, 0, 0]);
+        for (let j = 0; j < n; j++) {
+          const p = train[j];
+          const best = nearest(p);
+          if (asgT[j] !== best) { asgT[j] = best; changed = true; }
+          sum[best][0] += rgba[p * 4]; sum[best][1] += rgba[p * 4 + 1]; sum[best][2] += rgba[p * 4 + 2]; sum[best][3]++;
+        }
+        for (let c = 0; c < k; c++) {
+          if (sum[c][3]) cen[c] = [sum[c][0] / sum[c][3], sum[c][1] / sum[c][3], sum[c][2] / sum[c][3]];
+        }
+        if (!changed && it > 0) break;
+      }
+      const lumC = cen.map(c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]);
+      const rank = lumC.map((_, i) => i).sort((a, b) => lumC[a] - lumC[b]);
+      const map = [];
+      rank.forEach((c, r) => { map[c] = r; });
+      const asg = new Uint8Array(m);
+      for (let j = 0; j < m; j++) asg[j] = map[nearest(idx[j])];
+      return asg;
+    }
+
+    /**
+     * Bild (RGBA) -> Farbfeld. labels: -1 = leer, 0..k-1 = Farbebene (0 = dunkelste).
+     * o: { mode: 'cutout' | 'tone', colors, tol, thr, invert, removeBg }
+     */
+    function imageToLabels(rgba, w, h, o) {
+      const n = w * h;
+      const k = Math.max(1, Math.min(4, Math.round(o.colors)));
+      const labels = new Int8Array(n).fill(-1);
+      const alphaOf = i => rgba[i * 4 + 3];
+      const lumOf = i => 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2];
+
+      if (o.mode === 'tone') {
+        for (let i = 0; i < n; i++) {
+          if (alphaOf(i) < 128) continue;
+          const L = lumOf(i);
+          if (k === 1) {
+            const dark = L < o.thr;
+            if (o.invert ? !dark : dark) labels[i] = 0;
+          } else {
+            let b = Math.min(k - 1, Math.floor(L * k / 256));
+            if (o.invert) b = k - 1 - b;
+            labels[i] = b;
+          }
+        }
+      } else {
+        const fg = new Uint8Array(n);
+        for (let i = 0; i < n; i++) fg[i] = alphaOf(i) >= 128 ? 1 : 0;
+
+        if (o.removeBg) {
+          const border = [];
+          for (let x = 0; x < w; x++) { border.push(x); border.push((h - 1) * w + x); }
+          for (let y = 1; y < h - 1; y++) { border.push(y * w); border.push(y * w + w - 1); }
+          const solid = border.filter(i => fg[i]);
+          if (solid.length) {
+            const med = ch => {
+              const v = solid.map(i => rgba[i * 4 + ch]).sort((a, b) => a - b);
+              return v[v.length >> 1];
+            };
+            const bg = [med(0), med(1), med(2)];
+            const dist = i => Math.hypot(rgba[i * 4] - bg[0], rgba[i * 4 + 1] - bg[1], rgba[i * 4 + 2] - bg[2]);
+            const seen = new Uint8Array(n);
+            const stack = [];
+            const tryPush = i => {
+              if (!seen[i] && fg[i] && dist(i) <= o.tol) { seen[i] = 1; stack.push(i); }
+            };
+            solid.forEach(tryPush);
+            while (stack.length) {
+              const i = stack.pop();
+              fg[i] = 0;
+              const x = i % w;
+              const y = (i / w) | 0;
+              if (x > 0) tryPush(i - 1);
+              if (x < w - 1) tryPush(i + 1);
+              if (y > 0) tryPush(i - w);
+              if (y < h - 1) tryPush(i + w);
+            }
+          }
+        }
+
+        const idx = [];
+        for (let i = 0; i < n; i++) if (fg[i]) idx.push(i);
+        const asg = kmeansLabels(idx, rgba, k, w);
+        for (let j = 0; j < idx.length; j++) labels[idx[j]] = asg[j];
+      }
+
+      // mittlere Farbe je Ebene (für die automatische Filament-Zuordnung)
+      const sums = Array.from({ length: k }, () => [0, 0, 0, 0]);
+      for (let i = 0; i < n; i++) {
+        const l = labels[i];
+        if (l < 0) continue;
+        sums[l][0] += rgba[i * 4]; sums[l][1] += rgba[i * 4 + 1]; sums[l][2] += rgba[i * 4 + 2]; sums[l][3]++;
+      }
+      const colors = sums.map((s, l) => s[3]
+        ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]]
+        : [Math.round(255 * (l + 0.5) / k), Math.round(255 * (l + 0.5) / k), Math.round(255 * (l + 0.5) / k)]);
+      return { labels, colors, k };
+    }
+
+    function padLabels(lab, w, h, pad) {
+      const gw = w + 2 * pad;
+      const gh = h + 2 * pad;
+      const out = new Int8Array(gw * gh).fill(-1);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) out[(y + pad) * gw + x + pad] = lab[y * w + x];
+      }
+      return { labels: out, gw, gh };
+    }
+
+    /** Glättung: jede Zelle übernimmt die häufigste Ebene der 3×3-Nachbarschaft */
+    function majorityFilter(lab, w, h, passes) {
+      let cur = lab;
+      for (let p = 0; p < passes; p++) {
+        const out = new Int8Array(cur);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const cnt = [0, 0, 0, 0, 0, 0];
+            for (let dy = -1; dy <= 1; dy++) {
+              const yy = y + dy;
+              if (yy < 0 || yy >= h) continue;
+              for (let dx = -1; dx <= 1; dx++) {
+                const xx = x + dx;
+                if (xx < 0 || xx >= w) continue;
+                cnt[cur[yy * w + xx] + 1]++;
+              }
+            }
+            const i = y * w + x;
+            let best = cur[i];
+            let bc = cnt[best + 1];
+            for (let l = 0; l < 6; l++) {
+              if (cnt[l] > bc) { bc = cnt[l]; best = l - 1; }
+            }
+            out[i] = best;
+          }
+        }
+        cur = out;
+      }
+      return cur;
+    }
+
+    /** Abstand jeder gefüllten Zelle zur nächsten leeren (4er-Nachbarschaft) */
+    function distanceToEmpty(lab, gw, gh) {
+      const n = gw * gh;
+      const dist = new Int16Array(n);
+      const queue = new Int32Array(n);
+      let head = 0;
+      let tail = 0;
+      for (let i = 0; i < n; i++) {
+        if (lab[i] < 0) { dist[i] = 0; queue[tail++] = i; } else dist[i] = -1;
+      }
+      while (head < tail) {
+        const i = queue[head++];
+        const x = i % gw;
+        const y = (i / gw) | 0;
+        const d = dist[i] + 1;
+        const nb = [];
+        if (x > 0) nb.push(i - 1);
+        if (x < gw - 1) nb.push(i + 1);
+        if (y > 0) nb.push(i - gw);
+        if (y < gh - 1) nb.push(i + gw);
+        for (const j of nb) {
+          if (dist[j] === -1) { dist[j] = d; queue[tail++] = j; }
+        }
+      }
+      for (let i = 0; i < n; i++) if (dist[i] < 0) dist[i] = 32000;
+      return dist;
+    }
+
+    function bboxOfLabels(lab, gw, gh) {
+      let minX = gw, minY = gh, maxX = -1, maxY = -1;
+      for (let y = 0; y < gh; y++) {
+        for (let x = 0; x < gw; x++) {
+          if (lab[y * gw + x] >= 0) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < 0) return null;
+      return { minX, minY, maxX, maxY, w: maxX - minX + 1, h: maxY - minY + 1 };
+    }
+
+    function stampDisc(lab, gw, gh, cx, cy, r, value, onlyEmpty) {
+      const x0 = Math.max(0, Math.floor(cx - r - 1));
+      const x1 = Math.min(gw - 1, Math.ceil(cx + r + 1));
+      const y0 = Math.max(0, Math.floor(cy - r - 1));
+      const y1 = Math.min(gh - 1, Math.ceil(cy + r + 1));
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const dx = x + 0.5 - cx;
+          const dy = y + 0.5 - cy;
+          if (dx * dx + dy * dy <= r * r) {
+            const i = y * gw + x;
+            if (!onlyEmpty || lab[i] < 0) lab[i] = value;
+          }
+        }
+      }
+    }
+
+    /** Ordnet jeder Ebene (Mittelfarbe) eine eigene Filament-Farbe zu (nächste Farbe, ohne Doppelung) */
+    function matchColorsToSlots(colors, slotRgbs) {
+      const pairs = [];
+      colors.forEach((c, i) => slotRgbs.forEach((s, j) => {
+        pairs.push([(c[0] - s[0]) ** 2 + (c[1] - s[1]) ** 2 + (c[2] - s[2]) ** 2, i, j]);
+      }));
+      pairs.sort((a, b) => a[0] - b[0]);
+      const res = new Array(colors.length).fill(-1);
+      const usedSlot = new Set();
+      for (const [, i, j] of pairs) {
+        if (res[i] === -1 && !usedSlot.has(j)) { res[i] = j; usedSlot.add(j); }
+      }
+      return res;
+    }
+
+    function polygonArea(pts) {
+      let a = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const q = pts[(i + 1) % pts.length];
+        a += p[0] * q[1] - q[0] * p[1];
+      }
+      return a / 2;
+    }
+
+    function pointInPolygon(pt, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+        if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    }
+
+    /**
+     * Verfolgt die Kanten einer Maske. Die Fläche liegt in Laufrichtung rechts (Bild: y nach unten),
+     * äußere Umrisse haben dadurch positive, Löcher negative Fläche.
+     */
+    function traceMask(mask, gw, gh) {
+      const edges = [];
+      const at = (x, y) => (x >= 0 && y >= 0 && x < gw && y < gh) ? mask[y * gw + x] : 0;
+      for (let y = 0; y < gh; y++) {
+        for (let x = 0; x < gw; x++) {
+          if (!mask[y * gw + x]) continue;
+          if (!at(x, y - 1)) edges.push([x, y, x + 1, y]);
+          if (!at(x + 1, y)) edges.push([x + 1, y, x + 1, y + 1]);
+          if (!at(x, y + 1)) edges.push([x + 1, y + 1, x, y + 1]);
+          if (!at(x - 1, y)) edges.push([x, y + 1, x, y]);
+        }
+      }
+      const key = (x, y) => y * (gw + 1) + x;
+      const out = new Map();
+      edges.forEach((e, i) => {
+        const kk = key(e[0], e[1]);
+        if (!out.has(kk)) out.set(kk, []);
+        out.get(kk).push(i);
+      });
+      const used = new Uint8Array(edges.length);
+      const loops = [];
+      for (let s = 0; s < edges.length; s++) {
+        if (used[s]) continue;
+        const startKey = key(edges[s][0], edges[s][1]);
+        const pts = [];
+        let cur = s;
+        for (;;) {
+          used[cur] = 1;
+          const e = edges[cur];
+          pts.push([e[0], e[1]]);
+          if (key(e[2], e[3]) === startKey) break;
+          const list = out.get(key(e[2], e[3]));
+          const dx = e[2] - e[0];
+          const dy = e[3] - e[1];
+          let next = -1;
+          let bestCross = -Infinity;
+          if (list) {
+            for (const j of list) {
+              if (used[j]) continue;
+              const f = edges[j];
+              const cr = dx * (f[3] - f[1]) - dy * (f[2] - f[0]);
+              if (cr > bestCross) { bestCross = cr; next = j; }
+            }
+          }
+          if (next < 0) break;
+          cur = next;
+        }
+        loops.push(pts);
+      }
+      return loops;
+    }
+
+    /** Umrisse einer Maske als Polygone mit Löchern; zu kleine Flecken/Löcher entfallen */
+    function layerLoops(mask, gw, gh, minArea) {
+      const loops = traceMask(mask, gw, gh).map(pts => ({ pts, area: polygonArea(pts) }));
+      const polys = loops
+        .filter(l => l.area > 0 && l.area >= minArea)
+        .map(l => ({ outer: l.pts, area: l.area, holes: [] }));
+      loops.filter(l => l.area < 0 && -l.area >= minArea).forEach(hole => {
+        const a = hole.pts[0];
+        const b = hole.pts[1 % hole.pts.length];
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const probe = [(a[0] + b[0]) / 2 + 0.25 * (-dy), (a[1] + b[1]) / 2 + 0.25 * dx];
+        let parent = null;
+        for (const p of polys) {
+          if (pointInPolygon(probe, p.outer) && (!parent || p.area < parent.area)) parent = p;
+        }
+        if (parent) parent.holes.push(hole.pts);
+      });
+      return polys;
+    }
+
+    /** Ecken abrunden (Chaikin), danach überflüssige Punkte auf geraden Strecken entfernen */
+    function finishLoop(pts, iterations) {
+      let cur = pts;
+      for (let it = 0; it < iterations; it++) {
+        const next = [];
+        for (let i = 0; i < cur.length; i++) {
+          const p = cur[i];
+          const q = cur[(i + 1) % cur.length];
+          next.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]]);
+          next.push([0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]);
+        }
+        cur = next;
+      }
+      const res = [];
+      const n = cur.length;
+      for (let i = 0; i < n; i++) {
+        const a = cur[(i + n - 1) % n];
+        const b = cur[i];
+        const c = cur[(i + 1) % n];
+        const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+        if (Math.abs(cross) > 1e-9) res.push(b);
+      }
+      return res.length >= 3 ? res : cur;
+    }
+
+    // =========================================================================
+    // 4c-2. FOTO & FORMEN: Berechnung in Stufen (jede Stufe wird zwischengespeichert)
+    //       Quelle -> Basis-Raster (+Rand) -> Raster mit Bearbeitung & Öse -> Umrisse -> Geometrie
+    // =========================================================================
+    const FLAT_TARGETS = ['body', 'lid', 'accent', 'extra'];
+
+    const flatRt = {
+      img: null, imgName: '', imgVersion: 0, imgUrl: null,
+      getPixels: null,
+      src: null, srcKey: '',
+      proc: null, procKey: '',
+      edit: null, editSig: '', editVersion: 0, undo: [],
+      grid: null,
+      polys: null, polysKey: '',
+      lastAutoKey: '',
+      status: '', statusWarn: false,
+      tool: 'paint', color: 0, brush: 3,
+    };
+
+    function hexToRgb(hex) {
+      const h = String(hex).replace('#', '');
+      return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    }
+
+    function flatEffectiveSource() {
+      const f = state.flat;
+      return (f.source === 'photo' && !flatRt.img) ? 'circle' : f.source;
+    }
+
+    function flatBuildSource() {
+      const f = state.flat;
+      const eff = flatEffectiveSource();
+      const key = [eff, eff === 'photo' ? flatRt.imgVersion : '', f.res, f.starPoints, f.starInner, f.polyN,
+        f.mode, f.colors, f.tol, f.thr, f.invert, f.removeBg].join('|');
+      if (flatRt.src && flatRt.srcKey === key) return flatRt.src;
+      let src;
+      if (eff === 'photo') {
+        const px = flatRt.getPixels(f.res);
+        const r = imageToLabels(px.data, px.w, px.h, {
+          mode: f.mode, colors: f.colors, tol: f.tol, thr: f.thr, invert: f.invert, removeBg: f.removeBg,
+        });
+        src = { w: px.w, h: px.h, labels: r.labels, colors: r.colors, k: r.k, photo: true };
+      } else {
+        const mask = fillPolygonMask(shapePoints(eff, f), f.res, f.res);
+        src = { w: f.res, h: f.res, labels: labelsFromMask(mask), colors: [[200, 200, 200]], k: 1, photo: false };
+      }
+      flatRt.src = src;
+      flatRt.srcKey = key;
+      return src;
+    }
+
+    function flatBuildProc(src) {
+      const f = state.flat;
+      const key = [flatRt.srcKey, f.smooth, f.border, f.borderMm, f.width].join('|');
+      if (flatRt.proc && flatRt.procKey === key) return flatRt.proc;
+      let lab = src.labels;
+      if (src.photo && f.smooth > 0) lab = majorityFilter(lab, src.w, src.h, f.smooth);
+      const pad = Math.max(10, Math.round(0.15 * Math.max(src.w, src.h)));
+      const padded = padLabels(lab, src.w, src.h, pad);
+      const labels = padded.labels;
+      const gw = padded.gw;
+      const gh = padded.gh;
+      if (!src.photo && f.border) {
+        const bb = bboxOfLabels(labels, gw, gh);
+        if (bb) {
+          const mmPerCell = f.width / Math.max(bb.w, bb.h);
+          const cells = Math.max(1, Math.round(f.borderMm / mmPerCell));
+          const dist = distanceToEmpty(labels, gw, gh);
+          for (let i = 0; i < labels.length; i++) {
+            if (labels[i] === 0 && dist[i] <= cells) labels[i] = 1;
+          }
+        }
+      }
+      flatRt.proc = { gw, gh, labels };
+      flatRt.procKey = key;
+      return flatRt.proc;
+    }
+
+    /** Raster mit Bearbeitung und optionaler Öse; legt Maßstab und Mittelpunkt fest */
+    function flatBuildFinal(proc) {
+      const f = state.flat;
+      const gw = proc.gw;
+      const gh = proc.gh;
+      const n = gw * gh;
+      const sig = [f.source, f.source === 'photo' ? flatRt.imgVersion : '', gw, gh].join('|');
+      if (!flatRt.edit || flatRt.editSig !== sig || flatRt.edit.length !== n) {
+        flatRt.edit = new Int8Array(n).fill(-2);
+        flatRt.editSig = sig;
+        flatRt.undo = [];
+        flatRt.editVersion++;
+      }
+      const lab = new Int8Array(n);
+      const ed = flatRt.edit;
+      for (let i = 0; i < n; i++) lab[i] = ed[i] === -2 ? proc.labels[i] : ed[i];
+
+      const bb0 = bboxOfLabels(lab, gw, gh);
+      const mm = bb0 ? f.width / Math.max(bb0.w, bb0.h) : 1;
+
+      if (f.eyelet && bb0) {
+        const R = f.eyeletR / mm;
+        const M = 2.2 / mm;
+        const ex = bb0.minX + (f.eyeletX / 100) * bb0.w;
+        let topY = -1;
+        const c0 = Math.max(0, Math.floor(ex) - 2);
+        const c1 = Math.min(gw - 1, Math.floor(ex) + 2);
+        for (let y = 0; y < gh && topY < 0; y++) {
+          for (let x = c0; x <= c1; x++) {
+            if (lab[y * gw + x] >= 0) { topY = y; break; }
+          }
+        }
+        if (topY < 0) topY = bb0.minY;
+        const ey = topY - 0.5 * R;
+        stampDisc(lab, gw, gh, ex, ey, R + M, 0, true);
+        stampDisc(lab, gw, gh, ex, ey, R, -1, false);
+      }
+
+      const bb = bboxOfLabels(lab, gw, gh) || bb0;
+      const grid = {
+        gw, gh, labels: lab, mm,
+        cx: bb ? bb.minX + bb.w / 2 : gw / 2,
+        cy: bb ? bb.minY + bb.h / 2 : gh / 2,
+        bbox: bb,
+      };
+      flatRt.grid = grid;
+      return grid;
+    }
+
+    function flatBuildPolys(grid) {
+      const f = state.flat;
+      const key = [flatRt.procKey, flatRt.editSig, flatRt.editVersion, f.eyelet, f.eyeletX, f.eyeletR, f.width,
+        f.minArea, f.round].join('|');
+      if (flatRt.polys && flatRt.polysKey === key) return flatRt.polys;
+      const { gw, gh, labels } = grid;
+      const n = gw * gh;
+      const mk = new Uint8Array(n);
+      const polysFor = (pred) => {
+        for (let i = 0; i < n; i++) mk[i] = pred(labels[i]) ? 1 : 0;
+        return layerLoops(mk, gw, gh, f.minArea).map(p => ({
+          outer: finishLoop(p.outer, f.round),
+          holes: p.holes.map(h => finishLoop(h, f.round)),
+        }));
+      };
+      const polys = {
+        union: polysFor(v => v >= 0),
+        layers: [0, 1, 2, 3].map(l => polysFor(v => v === l)),
+      };
+      flatRt.polys = polys;
+      flatRt.polysKey = key;
+      return polys;
+    }
+
+    /** Beim Laden eines Fotos / bei neuer Farbanzahl die Ebenen den ähnlichsten Filamenten zuordnen */
+    function flatAutoColors(src) {
+      const f = state.flat;
+      if (!src.photo) return;
+      const key = [flatRt.imgVersion, f.mode, f.colors].join('|');
+      if (key === flatRt.lastAutoKey) return;
+      flatRt.lastAutoKey = key;
+      const match = matchColorsToSlots(src.colors.slice(0, src.k), state.slots.map(hexToRgb));
+      match.forEach((slot, i) => {
+        if (slot >= 0 && i < 4) state.assignments[FLAT_TARGETS[i]] = slot;
+      });
+      syncColorSwatches();
+    }
+
+    function flatPolysToGeometry(polys, grid, depth, y0) {
+      if (!polys.length) return null;
+      const s = grid.mm;
+      const conv = (p) => new THREE.Vector2((p[0] - grid.cx) * s, -(p[1] - grid.cy) * s);
+      const geos = [];
+      for (const p of polys) {
+        if (p.outer.length < 3) continue;
+        const shape = new THREE.Shape(p.outer.map(conv));
+        p.holes.forEach(h => {
+          if (h.length >= 3) shape.holes.push(new THREE.Path(h.map(conv)));
+        });
+        const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 1 });
+        g.rotateX(-Math.PI / 2);
+        if (y0) g.translate(0, y0, 0);
+        geos.push(g);
+      }
+      if (!geos.length) return null;
+      return geos.length === 1 ? geos[0] : mergeAndFree(geos);
+    }
+
+    function generateFlatParts() {
+      const f = state.flat;
+      const src = flatBuildSource();
+      flatAutoColors(src);
+      const proc = flatBuildProc(src);
+      const grid = flatBuildFinal(proc);
+      const polys = flatBuildPolys(grid);
+
+      const base = f.baseThick;
+      const lay = f.layerThick;
+
+      const unionGeo = flatPolysToGeometry(polys.union, grid, base, 0);
+      const layerGeo = polys.layers.map((p, l) => flatPolysToGeometry(p, grid, lay, base));
+
+      let empty = false;
+      let bodyGeometry;
+      if (!unionGeo) {
+        empty = true;
+        bodyGeometry = new THREE.CylinderGeometry(20, 20, base + lay, 48).toNonIndexed();
+        bodyGeometry.translate(0, (base + lay) / 2, 0);
+        layerGeo.fill(null);
+      } else if (layerGeo[0]) {
+        bodyGeometry = mergeAndFree([unionGeo, layerGeo[0]]);
+      } else {
+        bodyGeometry = unionGeo;
+      }
+
+      const used = [0, 1, 2, 3].filter(l => !empty && polys.layers[l].length > 0);
+      const islands = polys.layers.slice(1).reduce((a, l) => a + l.length, 0);
+      const bb = grid.bbox;
+      const wMM = empty ? 40 : bb.w * grid.mm;
+      const dMM = empty ? 40 : bb.h * grid.mm;
+
+      let info;
+      if (empty) {
+        info = 'Noch nichts zu drucken – wähle ein Motiv oder male etwas ins Bild.';
+      } else if (used.length <= 1) {
+        info = 'Einfarbig: nur eine Filamentfarbe nötig.';
+      } else {
+        info = `${used.length} Farben, ${islands} getrennte ${islands === 1 ? 'Farbfläche' : 'Farbflächen'} in der Deckschicht.`;
+        if (islands > 40) info += ' Viele kleine Flächen = längere Druckzeit und mehr Spülabfall.';
+      }
+
+      const photoSrc = src.photo;
+      const dot = (l) => {
+        if (!photoSrc || l >= src.k) return '';
+        const c = src.colors[l].map(v => Math.round(v));
+        return `<span style="display:inline-block;width:8px;height:8px;border-radius:9999px;background:rgb(${c[0]},${c[1]},${c[2]});margin-right:4px"></span>`;
+      };
+      const subs = photoSrc
+        ? [0, 1, 2, 3].map(l => `${dot(l)}${l === 0 ? 'Grundplatte, dunkelster Ton' : (l === src.k - 1 ? 'hellster Ton' : 'mittlerer Ton')}`)
+        : ['Fläche & Grundplatte', f.border ? 'Rand' : 'Farbe 2', 'Farbe 3', 'Farbe 4'];
+
+      const noPhoto = f.source === 'photo' && !flatRt.img;
+      if (noPhoto) {
+        flatRt.status = 'Noch kein Foto gewählt. Tippe auf „Foto wählen“. Bis dahin siehst du einen Kreis als Platzhalter.';
+      } else if (empty) {
+        flatRt.status = 'Das Ergebnis ist leer. Ändere die Einstellungen oder male etwas ins Bild.';
+      } else {
+        flatRt.status = `${Math.round(wMM)} × ${Math.round(dMM)} mm · ${used.length} Farbe${used.length === 1 ? '' : 'n'}`;
+      }
+      flatRt.statusWarn = empty || noPhoto;
+
+      return {
+        bodyGeometry,
+        lidGeometry: layerGeo[1],
+        accentParts: layerGeo[2] ? [{ geo: layerGeo[2], attachedTo: 'body' }] : [],
+        extraGeometry: layerGeo[3],
+        names: {
+          parts: ['AD5X_Farbe1_Basis', 'AD5X_Farbe2', 'AD5X_Farbe3', 'AD5X_Farbe4'],
+          files: ['1_Ebene1', '2_Ebene2', '3_Ebene3', '4_Ebene4'],
+          labels: ['Ebene 1 (Basis)', 'Ebene 2', 'Ebene 3', 'Ebene 4'],
+        },
+        flatInfo: {
+          titles: ['Ebene 1 · Basis', 'Ebene 2', 'Ebene 3', 'Ebene 4'],
+          subs,
+          show: { body: true, lid: !!layerGeo[1], accent: !!layerGeo[2], extra: !!layerGeo[3] },
+        },
+        metrics: {
+          width: wMM,
+          depth: dMM,
+          totalHeight: base + lay,
+          bodyMainH: 0,
+          lidOuterH: base + lay,
+          wallThickness: base,
+          wallNote: `Platte ${String(base).replace('.', ',')} mm + Farbschicht ${String(lay).replace('.', ',')} mm`,
+          isFlatTag: true,
+          info,
+        },
+      };
+    }
+
+    // =========================================================================
+    // 5. THREE.JS SZENE, BELEUCHTUNG & 220x220 MM AD5X DRUCKBETT
+    // =========================================================================
+    const canvas = document.getElementById('viewport-canvas');
+    const wrapper = document.getElementById('canvas-wrapper');
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(40, wrapper.clientWidth / wrapper.clientHeight, 1, 1500);
+    camera.position.set(115, 115, 145);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(wrapper.clientWidth, wrapper.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.target.set(0, 35, 0);
+    controls.maxPolarAngle = Math.PI / 2 - 0.02; // Nicht unter das Druckbett schauen
+    controls.minDistance = 45;
+    controls.maxDistance = 420;
+
+    // Beleuchtung für plastische Kanten & echte Materialtiefe
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 0.9);
+    hemiLight.position.set(0, 200, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    dirLight.position.set(90, 170, 110);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 20;
+    dirLight.shadow.camera.far = 450;
+    const d = 135;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+    rimLight.position.set(-110, 80, -100);
+    scene.add(rimLight);
+
+    // AD5X Bauplatte (exakt 220 x 220 mm)
+    const bedGroup = new THREE.Group();
+    const bedGeo = new THREE.BoxGeometry(220, 3, 220);
+    const bedMat = new THREE.MeshStandardMaterial({
+      color: 0x181d27,
+      roughness: 0.72,
+      metalness: 0.15,
+    });
+    const bedMesh = new THREE.Mesh(bedGeo, bedMat);
+    bedMesh.position.y = -1.5;
+    bedMesh.receiveShadow = true;
+    bedGroup.add(bedMesh);
+
+    // Feines 10mm-Raster auf dem 220x220mm Bett
+    const gridHelper = new THREE.GridHelper(220, 22, 0x3b82f6, 0x262f40);
+    gridHelper.position.y = 0.05;
+    bedGroup.add(gridHelper);
+
+    // Außenrahmen des Druckbetts
+    const borderPts = [
+      new THREE.Vector3(-110, 0.15, -110),
+      new THREE.Vector3(110, 0.15, -110),
+      new THREE.Vector3(110, 0.15, 110),
+      new THREE.Vector3(-110, 0.15, 110),
+      new THREE.Vector3(-110, 0.15, -110),
+    ];
+    const borderLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(borderPts),
+      new THREE.LineBasicMaterial({ color: 0x3b82f6 })
+    );
+    bedGroup.add(borderLine);
+    scene.add(bedGroup);
+
+    // Container-Gruppe für die generierten 3D-Modelle
+    const modelRoot = new THREE.Group();
+    scene.add(modelRoot);
+
+    // Aktuelle Meshes für gezielten STL-Export merken
+    let currentExportMeshes = {
+      body: null,
+      lid: null,
+      accent: null,
+      extra: null,
+    };
+
+    // Namen der Teile (3MF-Objekte, STL-Dateien, Knopf-Beschriftung); Foto & Formen setzt eigene
+    const DEFAULT_NAMES = {
+      parts: ['AD5X_Koerper', 'AD5X_Deckel', 'AD5X_Zierteil_Schrift', 'AD5X_Farbe4'],
+      files: ['1_Koerper', '2_Deckel', '3_Zierteil', '4_Farbe4'],
+      labels: ['Körper', 'Deckel', 'Zierstreifen & Initialen (.STL)', 'Ebene 4 (.STL)'],
+    };
+    let currentNames = DEFAULT_NAMES;
+    function fileTag() {
+      return state.shape === 'flat' ? 'Foto' : state.shape;
+    }
+
+    // =========================================================================
+    // 6. MODELL-AKTUALISIERUNG & DRUCK-TÜV
+    // =========================================================================
+    function createFilamentMaterial(hexColor, isAccent = false) {
+      return new THREE.MeshStandardMaterial({
+        color: new THREE.Color(hexColor),
+        roughness: 0.36, // Typischer seidiger PLA/PETG-Glanz
+        metalness: 0.04,
+        // Zierteile liegen bündig in der Oberfläche: verhindert Flackern in der Vorschau
+        polygonOffset: isAccent,
+        polygonOffsetFactor: isAccent ? -2 : 0,
+        polygonOffsetUnits: isAccent ? -2 : 0,
+      });
+    }
+
+    // Slider erzeugen viele Events: Modell höchstens einmal pro Frame neu bauen
+    let rebuildQueued = false;
+    let lastMetrics = null;
+    function rebuildModel() {
+      if (rebuildQueued) return;
+      rebuildQueued = true;
+      requestAnimationFrame(() => {
+        if (!rebuildQueued) return;
+        rebuildQueued = false;
+        rebuildModelNow();
+      });
+    }
+
+    // Vor jedem Export aufrufen, damit die Dateien zum aktuellen Stand passen
+    function flushRebuild() {
+      if (!rebuildQueued) return;
+      rebuildQueued = false;
+      rebuildModelNow();
+    }
+
+    function rebuildModelNow() {
+      try {
+        buildModelScene();
+      } catch (err) {
+        console.error('Modell-Fehler:', err);
+        showToast('Modell konnte nicht erzeugt werden. Ändere die Maße oder lade die Seite neu.', 'warn');
+      }
+    }
+
+    function buildModelScene() {
+      // Vorherige Geometrien sauber freigeben (sonst läuft auf dem Handy der Speicher voll)
+      while (modelRoot.children.length > 0) {
+        const child = modelRoot.children[0];
+        modelRoot.remove(child);
+        child.traverse(o => {
+          if (o.isMesh) {
+            if (o.geometry) o.geometry.dispose();
+            if (o.material) o.material.dispose();
+          }
+        });
+      }
+
+      const generators = {
+        oval_box: generateOvalBoxParts,
+        rect_box: generateRectBoxParts,
+        name_tag: generateNameTagParts,
+        cup: generateCupParts,
+        organizer: generateOrganizerParts,
+        tray: generateTrayParts,
+        vase: generateVaseParts,
+        flat: generateFlatParts,
+      };
+      const generated = (generators[state.shape] || generateOvalBoxParts)();
+
+      const bodyMat = createFilamentMaterial(state.slots[state.assignments.body]);
+      const lidMat = createFilamentMaterial(state.slots[state.assignments.lid]);
+      const accentMat = createFilamentMaterial(state.slots[state.assignments.accent], true);
+      const extraMat = createFilamentMaterial(state.slots[state.assignments.extra]);
+
+      const bodyGroup = new THREE.Group();
+      const lidGroup = new THREE.Group();
+      const accentGroup = new THREE.Group();
+
+      // Körper-Mesh
+      const bodyMesh = new THREE.Mesh(generated.bodyGeometry, bodyMat);
+      bodyMesh.castShadow = true;
+      bodyMesh.receiveShadow = true;
+      bodyGroup.add(bodyMesh);
+
+      // Deckel-Mesh
+      let lidMesh = null;
+      if (generated.lidGeometry) {
+        lidMesh = new THREE.Mesh(generated.lidGeometry, lidMat);
+        lidMesh.castShadow = true;
+        lidMesh.receiveShadow = true;
+        lidGroup.add(lidMesh);
+      }
+
+      // Zierteile (Streifen / Schrift)
+      generated.accentParts.forEach(part => {
+        const m = new THREE.Mesh(part.geo, accentMat);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        if (part.attachedTo === 'lid' && !generated.metrics.isFlatTag) {
+          lidGroup.add(m);
+        } else {
+          bodyGroup.add(m);
+        }
+        // Für separaten Zierteil-Export merken wir uns transformierte Kopien später
+      });
+
+      if (generated.extraGeometry) {
+        const em = new THREE.Mesh(generated.extraGeometry, extraMat);
+        em.castShadow = true;
+        em.receiveShadow = true;
+        bodyGroup.add(em);
+      }
+
+      // Positionierung je nach Ansicht ("Zusammengebaut" vs. "Druckbereit auf Bauplatte")
+      const { width, depth, bodyMainH, lidOuterH, isFlatTag } = generated.metrics;
+      lastMetrics = generated.metrics;
+
+      // Zeilen ausblenden, die es bei dieser Form nicht gibt
+      const hasLidPart = !!generated.lidGeometry && !isFlatTag;
+      applyAssignRows(generated);
+      document.getElementById('explode-control').classList.toggle('hidden', !hasLidPart || state.viewMode !== 'assembled');
+      let footprintW = width;
+      let footprintD = depth;
+
+      if (isFlatTag) {
+        // Etikett liegt immer flach auf dem Druckbett
+        bodyGroup.position.set(0, 0, 0);
+        lidGroup.position.set(0, 0, 0);
+      } else if (state.viewMode === 'assembled') {
+        // Zusammengebaute Vorschau mit optionaler Explosions-Anhebung
+        bodyGroup.position.set(0, 0, 0);
+        if (lidMesh) {
+          lidGroup.position.set(0, bodyMainH + state.explode, 0);
+        }
+      } else {
+        // DRUCKBEREIT AUF BAUPLATTE:
+        // Körper steht auf seinem flachen Boden, Deckel liegt daneben AUF DEM KOPF (Dach unten auf Y=0)!
+        if (lidMesh) {
+          const gap = 12; // 12 mm Abstand zwischen Körper und Deckel auf dem Druckbett
+          const offset = (width + gap) / 2;
+          bodyGroup.position.set(-offset, 0, 0);
+
+          // Deckel um 180° um X drehen und auf Y = 0 absetzen
+          lidGroup.rotation.x = Math.PI;
+          lidGroup.position.set(offset, lidOuterH, 0);
+
+          footprintW = width * 2 + gap;
+          footprintD = depth;
+        } else {
+          bodyGroup.position.set(0, 0, 0);
+        }
+      }
+
+      modelRoot.add(bodyGroup);
+      if (lidMesh) modelRoot.add(lidGroup);
+
+      // Export-Referenzen aktualisieren (immer druckfertig ausgerichtet für STL!)
+      prepareExportGroups(generated);
+
+      // Druck-TÜV aktualisieren
+      updateDruckTUV(footprintW, footprintD, generated.metrics);
+      flatAfterBuild();
+    }
+
+    /**
+     * Bereitet druckfertige Gruppen für den STL-Export vor (unabhängig davon,
+     * ob der Nutzer gerade die "Zusammengebaut"-Vorschau betrachtet!).
+     */
+    function prepareExportGroups(generated) {
+      const { width, lidOuterH, isFlatTag } = generated.metrics;
+
+      const expBody = new THREE.Group();
+      const expLid = new THREE.Group();
+      const expAccent = new THREE.Group();
+      const expExtra = new THREE.Group();
+
+      const mat = new THREE.MeshBasicMaterial();
+
+      const bMesh = new THREE.Mesh(generated.bodyGeometry, mat);
+      expBody.add(bMesh);
+
+      if (generated.lidGeometry) {
+        const lMesh = new THREE.Mesh(generated.lidGeometry, mat);
+        expLid.add(lMesh);
+      }
+
+      const gap = 12;
+      const offset = (generated.lidGeometry && !isFlatTag) ? (width + gap) / 2 : 0;
+
+      expBody.position.set(-offset, 0, 0);
+      if (generated.lidGeometry && !isFlatTag) {
+        expLid.rotation.x = Math.PI;
+        expLid.position.set(offset, lidOuterH, 0);
+      }
+
+      // Zierteile passend ausrichten
+      generated.accentParts.forEach(part => {
+        const aMesh = new THREE.Mesh(part.geo, mat);
+        if (part.attachedTo === 'lid' && !isFlatTag) {
+          aMesh.rotation.x = Math.PI;
+          aMesh.position.set(offset, lidOuterH, 0);
+        } else {
+          aMesh.position.set(-offset, 0, 0);
+        }
+        expAccent.add(aMesh);
+      });
+
+      if (generated.extraGeometry) {
+        const xMesh = new THREE.Mesh(generated.extraGeometry, mat);
+        xMesh.position.set(-offset, 0, 0);
+        expExtra.add(xMesh);
+      }
+
+      expBody.updateMatrixWorld(true);
+      expLid.updateMatrixWorld(true);
+      expAccent.updateMatrixWorld(true);
+      expExtra.updateMatrixWorld(true);
+
+      currentExportMeshes = {
+        body: expBody,
+        lid: generated.lidGeometry ? expLid : null,
+        accent: generated.accentParts.length > 0 ? expAccent : null,
+        extra: generated.extraGeometry ? expExtra : null,
+      };
+      currentNames = generated.names || DEFAULT_NAMES;
+    }
+
+    function updateDruckTUV(printW, printD, metrics) {
+      // Platzbedarf auf Bauplatte berechnen (wenn beide Teile nebeneinander liegen)
+      const hasSeparateLid = !!currentExportMeshes.lid && !metrics.isFlatTag;
+      const bedW = hasSeparateLid ? (metrics.width * 2 + 12) : metrics.width;
+      const bedD = metrics.depth;
+      const maxH = metrics.totalHeight;
+
+      document.getElementById('tuv-dimensions').textContent =
+        `${Math.round(bedW)} × ${Math.round(bedD)} × ${Math.round(maxH)} mm`;
+
+      const fitsBed = bedW <= 216 && bedD <= 216 && maxH <= 200;
+      const bedEl = document.getElementById('tuv-bed');
+      const badgeEl = document.getElementById('tuv-bed-badge');
+      if (fitsBed) {
+        bedEl.className = 'flex items-center gap-2 text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 rounded-xl';
+        bedEl.innerHTML = '<span>✔</span><span>Passt perfekt auf das 220 × 220 mm Druckbett</span>';
+        badgeEl.className = 'pointer-events-auto text-[11px] font-medium text-emerald-400 bg-emerald-950/85 backdrop-blur-md px-3 py-1.5 rounded-xl border border-emerald-500/30 shadow-lg';
+        badgeEl.textContent = '✔ Passt auf AD5X (220×220)';
+      } else {
+        bedEl.className = 'flex items-center gap-2 text-amber-400 bg-amber-500/10 border border-amber-500/20 px-3 py-2 rounded-xl';
+        bedEl.innerHTML = '<span>⚠</span><span>Knapp für das 220 × 220 mm Druckbett!</span>';
+        badgeEl.className = 'pointer-events-auto text-[11px] font-medium text-amber-400 bg-amber-950/85 backdrop-blur-md px-3 py-1.5 rounded-xl border border-amber-500/30 shadow-lg';
+        badgeEl.textContent = '⚠ Maße prüfen (>216 mm)';
+      }
+
+      const wallEl = document.getElementById('tuv-wall');
+      wallEl.innerHTML = metrics.wallNote
+        ? `<span>✔</span><span>${metrics.wallNote}</span>`
+        : `<span>✔</span><span>Wandstärke ${metrics.wallThickness.toFixed(1).replace('.', ',')} mm stabil (0,4 mm Düse)</span>`;
+
+      const supEl = document.getElementById('tuv-supports');
+      if (supEl) {
+        let supText;
+        let warn = false;
+        if (metrics.supportsNote) {
+          supText = metrics.supportsNote;
+          warn = !!metrics.supportsWarn;
+        } else if (metrics.isFlatTag) {
+          supText = 'Liegt flach auf der Bauplatte (0 Stützstrukturen)';
+        } else if (hasSeparateLid) {
+          supText = 'Deckel liegt auf dem Kopf (0 Stützstrukturen)';
+        } else {
+          supText = 'Körper steht auf dem Boden (0 Stützstrukturen)';
+        }
+        supEl.className = warn
+          ? 'flex items-center gap-2 text-amber-400 bg-amber-500/10 border border-amber-500/20 px-3 py-2 rounded-xl'
+          : 'flex items-center gap-2 text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 rounded-xl';
+        supEl.innerHTML = `<span>${warn ? '⚠' : '✔'}</span><span>${supText}</span>`;
+      }
+
+      const infoEl = document.getElementById('tuv-info');
+      if (infoEl) {
+        infoEl.classList.toggle('hidden', !metrics.info);
+        infoEl.classList.toggle('flex', !!metrics.info);
+        infoEl.innerHTML = metrics.info ? `<span>ℹ️</span><span>${metrics.info}</span>` : '';
+      }
+
+      // Export-Buttons aktivieren/deaktivieren je nach vorhandenen Teilen
+      const btnLid = document.getElementById('btn-export-lid');
+      const btnAccent = document.getElementById('btn-export-accent');
+      btnLid.disabled = !currentExportMeshes.lid;
+      btnLid.classList.toggle('opacity-40', !currentExportMeshes.lid);
+      btnAccent.disabled = !currentExportMeshes.accent;
+      btnAccent.classList.toggle('opacity-40', !currentExportMeshes.accent);
+      document.getElementById('btn-export-extra').classList.toggle('hidden', !currentExportMeshes.extra);
+      ['body', 'lid', 'accent', 'extra'].forEach((t, i) => {
+        document.getElementById(`lbl-export-${t}`).textContent = currentNames.labels[i];
+      });
+    }
+
+    // =========================================================================
+    // 7. ECHTER CLIENTSEITIGER 4-FARBEN-3MF-EXPORT & STL-BACKUP
+    // =========================================================================
+    const exporter = new STLExporter();
+
+    /**
+     * Extrahiert deduplizierte Vertices & Dreiecks-Indizes aus einer THREE.Group
+     * im Z-Up-Koordinatensystem (Standard für 3D-Druck / 3MF, zentriert auf 110,110).
+     */
+    function extract3MFMeshData(group) {
+      const vertices = [];
+      const triangles = [];
+      const vertMap = new Map();
+      let vertexCount = 0;
+
+      function getVertexIndex(x, y, z) {
+        // Auf 4 Nachkommastellen runden, damit angrenzende Dreiecke saubere Kanten teilen
+        const rx = Math.round(x * 10000) / 10000;
+        const ry = Math.round(y * 10000) / 10000;
+        const rz = Math.round(z * 10000) / 10000;
+        const key = `${rx}_${ry}_${rz}`;
+        if (vertMap.has(key)) {
+          return vertMap.get(key);
+        }
+        const idx = vertexCount++;
+        vertMap.set(key, idx);
+        vertices.push(`          <vertex x="${rx}" y="${ry}" z="${rz}" />`);
+        return idx;
+      }
+
+      const vA = new THREE.Vector3();
+      const vB = new THREE.Vector3();
+      const vC = new THREE.Vector3();
+
+      group.updateMatrixWorld(true);
+      group.traverse(child => {
+        if (!child.isMesh || !child.geometry) return;
+        const geo = child.geometry;
+        const pos = geo.attributes.position;
+        if (!pos) return;
+
+        const index = geo.index;
+        const triCount = index ? index.count / 3 : pos.count / 3;
+
+        for (let i = 0; i < triCount; i++) {
+          const i0 = index ? index.getX(i * 3) : i * 3;
+          const i1 = index ? index.getX(i * 3 + 1) : i * 3 + 1;
+          const i2 = index ? index.getX(i * 3 + 2) : i * 3 + 2;
+
+          vA.fromBufferAttribute(pos, i0).applyMatrix4(child.matrixWorld);
+          vB.fromBufferAttribute(pos, i1).applyMatrix4(child.matrixWorld);
+          vC.fromBufferAttribute(pos, i2).applyMatrix4(child.matrixWorld);
+
+          // Three.js (Y-up) -> 3MF / Slicer (Z-up) & Bauplattenmitte (110, 110 mm)
+          const a = getVertexIndex(vA.x + 110, -vA.z + 110, vA.y);
+          const b = getVertexIndex(vB.x + 110, -vB.z + 110, vB.y);
+          const c = getVertexIndex(vC.x + 110, -vC.z + 110, vC.y);
+
+          if (a !== b && b !== c && a !== c) {
+            triangles.push(`          <triangle v1="${a}" v2="${b}" v3="${c}" />`);
+          }
+        }
+      });
+
+      return {
+        verticesXml: vertices.join('\n'),
+        trianglesXml: triangles.join('\n'),
+        hasGeometry: triangles.length > 0,
+      };
+    }
+
+    /**
+     * Baut die 3MF-Datei (ZIP-Container nach 3MF Core Specification).
+     * Alle Teile hängen in EINEM Objekt (components), damit ihre Lage zueinander
+     * erhalten bleibt und der Slicer sie als Teile eines Objekts anzeigt.
+     * Reihenfolge: Körper, Deckel, Zierteil (das Zierteil liegt zuletzt).
+     * parts: [{ id, name, slotIdx, verticesXml, trianglesXml }]
+     */
+    async function build3MFArchive(parts, slots, outputType = 'blob') {
+      const zip = new JSZip();
+
+      const contentTypesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml" />
+  <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml" />
+</Types>`;
+
+      const relsXml = `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" />
+</Relationships>`;
+
+      const baseMaterialsXml = slots
+        .map((hex, idx) => `      <base name="AD5X_Slot_${idx + 1}" displaycolor="${hex.toUpperCase()}FF" />`)
+        .join('\n');
+
+      const assemblyId = parts.reduce((m, p) => Math.max(m, p.id), 0) + 1;
+
+      const objectNodes = parts.map(part => `    <object id="${part.id}" name="${part.name}" type="model" pid="1" pindex="${part.slotIdx}">
+      <mesh>
+        <vertices>
+${part.verticesXml}
+        </vertices>
+        <triangles>
+${part.trianglesXml}
+        </triangles>
+      </mesh>
+    </object>`);
+
+      const componentNodes = parts.map(part => `        <component objectid="${part.id}" />`);
+
+      const assemblyNode = `    <object id="${assemblyId}" name="AD5X_Design" type="model">
+      <components>
+${componentNodes.join('\n')}
+      </components>
+    </object>`;
+
+      const modelXml = `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="de-DE" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+  <metadata name="Title">AD5X Studio Design</metadata>
+  <metadata name="Designer">AD5X Studio Mobile</metadata>
+  <resources>
+    <basematerials id="1">
+${baseMaterialsXml}
+    </basematerials>
+${objectNodes.join('\n')}
+${assemblyNode}
+  </resources>
+  <build>
+    <item objectid="${assemblyId}" />
+  </build>
+</model>`;
+
+      // Ohne eigene Ordner-Einträge im ZIP (manche Slicer sind da streng)
+      zip.file('[Content_Types].xml', contentTypesXml, { createFolders: false });
+      zip.file('_rels/.rels', relsXml, { createFolders: false });
+      zip.file('3D/3dmodel.model', modelXml, { createFolders: false });
+
+      return zip.generateAsync({
+        type: outputType,
+        mimeType: 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml',
+        compression: 'DEFLATE',
+      });
+    }
+
+    async function exportThreeMF() {
+      if (typeof JSZip === 'undefined') {
+        showToast('ZIP-Modul wird noch geladen, bitte kurz warten...', 'warn');
+        return;
+      }
+
+      try {
+        flushRebuild();
+
+        const partsToExport = [
+          { id: 2, name: currentNames.parts[0], group: currentExportMeshes.body, slotIdx: state.assignments.body },
+          { id: 3, name: currentNames.parts[1], group: currentExportMeshes.lid, slotIdx: state.assignments.lid },
+          { id: 4, name: currentNames.parts[2], group: currentExportMeshes.accent, slotIdx: state.assignments.accent },
+          { id: 5, name: currentNames.parts[3], group: currentExportMeshes.extra, slotIdx: state.assignments.extra },
+        ];
+
+        const parts = [];
+        for (const part of partsToExport) {
+          if (!part.group) continue;
+          const meshData = extract3MFMeshData(part.group);
+          if (!meshData.hasGeometry) continue;
+          parts.push({
+            id: part.id,
+            name: part.name,
+            slotIdx: part.slotIdx,
+            verticesXml: meshData.verticesXml,
+            trianglesXml: meshData.trianglesXml,
+          });
+        }
+
+        if (parts.length === 0) {
+          showToast('Kein Bauteil zum Exportieren vorhanden.', 'warn');
+          return;
+        }
+
+        const blob = await build3MFArchive(parts, state.slots, 'blob');
+
+        const filename = `AD5X_${fileTag()}_4Farben.3mf`;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        showToast(`„${filename}“ gespeichert! Öffne sie in Flash Studio und prüfe die Filament-Zuordnung.`);
+      } catch (err) {
+        console.error('3MF Export Fehler:', err);
+        showToast('Fehler beim Erstellen der 3MF-Datei.', 'warn');
+      }
+    }
+
+    document.getElementById('btn-export-3mf').addEventListener('click', exportThreeMF);
+    document.getElementById('btn-quick-3mf').addEventListener('click', exportThreeMF);
+
+    function downloadSTL(object3D, filename) {
+      if (!object3D) {
+        showToast('Dieses Bauteil ist bei der aktuellen Auswahl nicht aktiv.', 'warn');
+        return;
+      }
+      // Die Vorschau ist Y-oben, Slicer erwarten Z-oben: sonst läge das Teil auf der Seite.
+      const zUp = new THREE.Group();
+      zUp.rotation.x = Math.PI / 2; // (x, y, z) -> (x, -z, y)
+      zUp.add(object3D.clone());
+      zUp.updateMatrixWorld(true);
+
+      const result = exporter.parse(zUp, { binary: true });
+      const blob = new Blob([result], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`STL-Datei „${filename}“ wurde heruntergeladen!`);
+    }
+
+    document.getElementById('btn-export-all').addEventListener('click', () => {
+      flushRebuild();
+      const fullGroup = new THREE.Group();
+      if (currentExportMeshes.body) fullGroup.add(currentExportMeshes.body.clone());
+      if (currentExportMeshes.lid) fullGroup.add(currentExportMeshes.lid.clone());
+      if (currentExportMeshes.accent) fullGroup.add(currentExportMeshes.accent.clone());
+      if (currentExportMeshes.extra) fullGroup.add(currentExportMeshes.extra.clone());
+      fullGroup.updateMatrixWorld(true);
+      downloadSTL(fullGroup, `AD5X_${fileTag()}_Komplettset.stl`);
+    });
+
+    document.getElementById('btn-export-body').addEventListener('click', () => {
+      flushRebuild();
+      downloadSTL(currentExportMeshes.body, `AD5X_${fileTag()}_${currentNames.files[0]}.stl`);
+    });
+
+    document.getElementById('btn-export-lid').addEventListener('click', () => {
+      flushRebuild();
+      downloadSTL(currentExportMeshes.lid, `AD5X_${fileTag()}_${currentNames.files[1]}.stl`);
+    });
+
+    document.getElementById('btn-export-accent').addEventListener('click', () => {
+      flushRebuild();
+      downloadSTL(currentExportMeshes.accent, `AD5X_${fileTag()}_${currentNames.files[2]}.stl`);
+    });
+
+    document.getElementById('btn-export-extra').addEventListener('click', () => {
+      flushRebuild();
+      downloadSTL(currentExportMeshes.extra, `AD5X_${fileTag()}_${currentNames.files[3]}.stl`);
+    });
+
+    // =========================================================================
+    // 8. UI EVENT-LISTENER & MOBILE TAB-NAVIGATION
+    // =========================================================================
+
+    function switchMobileTab(tabName) {
+      state.activeMobileTab = tabName;
+      const previewEl = document.getElementById('tab-panel-preview');
+      const containerEl = document.getElementById('mobile-panels-container');
+      const subPanels = {
+        customize: document.getElementById('tab-panel-customize'),
+        colors: document.getElementById('tab-panel-colors'),
+        print: document.getElementById('tab-panel-print'),
+      };
+
+      const isDesktop = window.innerWidth >= 1024;
+
+      if (isDesktop) {
+        // Auf Desktop/großem Tablet alles nebeneinander anzeigen
+        previewEl.classList.remove('hidden');
+        containerEl.classList.remove('hidden');
+        Object.values(subPanels).forEach(p => p.classList.remove('hidden'));
+      } else {
+        // Auf Smartphone/Hochkant-Tablet gezielt zwischen 3D-Canvas und den Panels wechseln
+        if (tabName === 'preview') {
+          previewEl.classList.remove('hidden');
+          containerEl.classList.add('hidden');
+        } else {
+          previewEl.classList.add('hidden');
+          containerEl.classList.remove('hidden');
+          Object.entries(subPanels).forEach(([key, el]) => {
+            el.classList.toggle('hidden', key !== tabName);
+          });
+        }
+      }
+
+      document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
+        const active = btn.dataset.mobileTab === tabName;
+        btn.className = active
+          ? 'mobile-tab-btn active flex flex-col items-center justify-center py-1.5 rounded-xl text-blue-400 bg-blue-500/10 transition'
+          : 'mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition';
+      });
+
+      if (tabName === 'preview' || isDesktop) {
+        requestAnimationFrame(handleResize);
+      }
+    }
+
+    document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        switchMobileTab(btn.dataset.mobileTab);
+      });
+    });
+
+    // Schritt 1: Grundform umschalten
+    const SHAPES = ['oval_box', 'rect_box', 'name_tag', 'cup', 'organizer', 'tray', 'vase', 'flat'];
+    const SHAPE_BTN_ON = 'shape-btn active flex flex-col items-center justify-center p-3 rounded-2xl border text-center transition bg-blue-500/15 border-blue-500 text-white min-h-[78px]';
+    const SHAPE_BTN_OFF = 'shape-btn flex flex-col items-center justify-center p-3 rounded-2xl border border-slate-700/80 bg-surface-800/60 hover:bg-surface-800 text-slate-300 text-center transition min-h-[78px]';
+
+    function camTargetY() {
+      if (state.shape === 'name_tag' || state.shape === 'flat') return 4;
+      const h = lastMetrics ? lastMetrics.totalHeight : 60;
+      return Math.max(8, Math.min(70, h * 0.4));
+    }
+
+    document.querySelectorAll('.shape-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const chosen = btn.dataset.shape;
+        state.shape = chosen;
+
+        document.querySelectorAll('.shape-btn').forEach(b => {
+          const active = b.dataset.shape === chosen;
+          b.className = active ? SHAPE_BTN_ON : SHAPE_BTN_OFF;
+          const icon = b.querySelector('svg');
+          if (icon) icon.setAttribute('class', active ? 'w-6 h-6 mb-1.5 text-blue-400' : 'w-6 h-6 mb-1.5 text-slate-400');
+          const sub = b.querySelectorAll('span')[1];
+          if (sub) sub.className = active ? 'text-[10px] text-blue-300/80 mt-0.5' : 'text-[10px] text-slate-400 mt-0.5';
+        });
+
+        SHAPES.forEach(sh => {
+          document.getElementById(`params-${sh}`).classList.toggle('hidden', sh !== chosen);
+        });
+
+        rebuildQueued = false;
+        rebuildModelNow();
+        controls.target.set(0, camTargetY(), 0);
+      });
+    });
+
+    // Schritt 2A: Ovale Box Presets & Slider
+    document.querySelectorAll('.oval-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const preset = btn.dataset.preset;
+        state.oval.preset = preset;
+
+        document.querySelectorAll('.oval-preset-btn').forEach(b => {
+          const active = b.dataset.preset === preset;
+          b.className = active
+            ? 'oval-preset-btn px-2 py-2 rounded-xl text-xs font-medium border border-blue-500 bg-blue-500/15 text-white transition'
+            : 'oval-preset-btn px-2 py-2 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 hover:bg-surface-700 transition';
+        });
+
+        if (preset === 'std6') {
+          state.oval.width = 54;
+          state.oval.depth = 20;
+          state.oval.height = 92;
+        } else if (preset === 'long6') {
+          state.oval.width = 54;
+          state.oval.depth = 20;
+          state.oval.height = 108;
+        }
+
+        // Slider synchronisieren
+        document.getElementById('oval-width').value = state.oval.width;
+        document.getElementById('val-oval-width').textContent = `${state.oval.width} mm`;
+        document.getElementById('oval-depth').value = state.oval.depth;
+        document.getElementById('val-oval-depth').textContent = `${state.oval.depth} mm`;
+        document.getElementById('oval-height').value = state.oval.height;
+        document.getElementById('val-oval-height').textContent = `${state.oval.height} mm`;
+
+        rebuildModel();
+      });
+    });
+
+    function bindRange(id, valId, obj, prop, suffix = ' mm', formatter = null) {
+      const el = document.getElementById(id);
+      const valEl = document.getElementById(valId);
+      el.addEventListener('input', () => {
+        const num = parseFloat(el.value);
+        obj[prop] = num;
+        valEl.textContent = formatter ? formatter(num) : `${num}${suffix}`;
+        rebuildModel();
+      });
+    }
+
+    bindRange('oval-width', 'val-oval-width', state.oval, 'width');
+    bindRange('oval-depth', 'val-oval-depth', state.oval, 'depth');
+    bindRange('oval-height', 'val-oval-height', state.oval, 'height');
+    bindRange('oval-tol', 'val-oval-tol', state.oval, 'tolerance', '', (v) => {
+      if (v <= 0.16) return `Straff (${v.toFixed(2)} mm)`;
+      if (v >= 0.34) return `Locker (${v.toFixed(2)} mm)`;
+      return `Standard (${v.toFixed(2)} mm)`;
+    });
+
+    document.querySelectorAll('.closure-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.oval.closure = btn.dataset.closure;
+        document.querySelectorAll('.closure-btn').forEach(b => {
+          const active = b.dataset.closure === state.oval.closure;
+          b.className = active
+            ? 'closure-btn p-2 rounded-xl border border-blue-500 bg-blue-500/15 text-left transition'
+            : 'closure-btn p-2 rounded-xl border border-slate-700 bg-surface-800 text-left hover:bg-surface-700 transition';
+        });
+        rebuildModel();
+      });
+    });
+
+    document.getElementById('oval-stripe').addEventListener('change', (e) => {
+      state.oval.stripe = e.target.checked;
+      rebuildModel();
+    });
+
+    document.getElementById('oval-text').addEventListener('input', (e) => {
+      state.oval.text = e.target.value;
+      rebuildModel();
+    });
+
+    // Schritt 2B: Rechteck-Box Slider
+    bindRange('rect-width', 'val-rect-width', state.rect, 'width');
+    bindRange('rect-depth', 'val-rect-depth', state.rect, 'depth');
+    bindRange('rect-height', 'val-rect-height', state.rect, 'height');
+    bindRange('rect-radius', 'val-rect-radius', state.rect, 'radius');
+    document.getElementById('rect-lid').addEventListener('change', (e) => {
+      state.rect.hasLid = e.target.checked;
+      rebuildModel();
+    });
+
+    // Schritt 2C: Namensschild
+    document.getElementById('tag-text').addEventListener('input', (e) => {
+      state.tag.text = e.target.value;
+      rebuildModel();
+    });
+    bindRange('tag-width', 'val-tag-width', state.tag, 'width');
+    bindRange('tag-height', 'val-tag-height', state.tag, 'height');
+    document.getElementById('tag-hole').addEventListener('change', (e) => {
+      state.tag.hole = e.target.checked;
+      rebuildModel();
+    });
+
+    // Schritt 2D: Becher, Sortierbox, Schale, Vase
+    bindRange('cup-diameter', 'val-cup-diameter', state.cup, 'diameter');
+    bindRange('cup-height', 'val-cup-height', state.cup, 'height');
+    bindRange('cup-wall', 'val-cup-wall', state.cup, 'wall');
+    document.getElementById('cup-stripe').addEventListener('change', (e) => {
+      state.cup.stripe = e.target.checked;
+      rebuildModel();
+    });
+
+    bindRange('organizer-width', 'val-organizer-width', state.organizer, 'width');
+    bindRange('organizer-depth', 'val-organizer-depth', state.organizer, 'depth');
+    bindRange('organizer-height', 'val-organizer-height', state.organizer, 'height');
+    bindRange('organizer-cols', 'val-organizer-cols', state.organizer, 'cols', '');
+    bindRange('organizer-rows', 'val-organizer-rows', state.organizer, 'rows', '');
+    document.getElementById('organizer-rim').addEventListener('change', (e) => {
+      state.organizer.rim = e.target.checked;
+      rebuildModel();
+    });
+
+    bindRange('tray-width', 'val-tray-width', state.tray, 'width');
+    bindRange('tray-depth', 'val-tray-depth', state.tray, 'depth');
+    bindRange('tray-height', 'val-tray-height', state.tray, 'height');
+    bindRange('tray-wall', 'val-tray-wall', state.tray, 'wall');
+    document.getElementById('tray-round').addEventListener('change', (e) => {
+      state.tray.round = e.target.checked;
+      rebuildModel();
+    });
+    document.getElementById('tray-rim').addEventListener('change', (e) => {
+      state.tray.rim = e.target.checked;
+      rebuildModel();
+    });
+
+    bindRange('vase-height', 'val-vase-height', state.vase, 'height');
+    bindRange('vase-base', 'val-vase-base', state.vase, 'base');
+    bindRange('vase-belly', 'val-vase-belly', state.vase, 'belly');
+    bindRange('vase-top', 'val-vase-top', state.vase, 'top');
+    bindRange('vase-belly-pos', 'val-vase-belly-pos', state.vase, 'bellyPos', ' %');
+    bindRange('vase-wall', 'val-vase-wall', state.vase, 'wall');
+    document.getElementById('vase-rim').addEventListener('change', (e) => {
+      state.vase.rim = e.target.checked;
+      rebuildModel();
+    });
+
+    // Schritt 2F: Foto & Formen (Bedienung)
+    const FLAT_SRC_ON = 'flat-src-btn py-2.5 rounded-xl text-xs font-semibold border border-blue-500 bg-blue-500/15 text-white transition';
+    const FLAT_SRC_OFF = 'flat-src-btn py-2.5 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 hover:bg-surface-700 transition';
+    const FLAT_TOOL_ON = 'py-2 rounded-xl text-xs font-semibold border border-blue-500 bg-blue-500/15 text-white transition';
+    const FLAT_TOOL_OFF = 'py-2 rounded-xl text-xs font-medium border border-slate-700 bg-surface-800 text-slate-300 hover:bg-surface-700 transition';
+
+    /** Bild verkleinern (schrittweise halbieren, damit Details nicht verloren gehen) und Pixel lesen */
+    flatRt.getPixels = function (res) {
+      const img = flatRt.img;
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      const scale = res / Math.max(iw, ih);
+      const w = Math.max(8, Math.round(iw * scale));
+      const h = Math.max(8, Math.round(ih * scale));
+      let source = img;
+      let cw = iw;
+      let ch = ih;
+      while (cw / 2 >= w && ch / 2 >= h) {
+        const c = document.createElement('canvas');
+        c.width = Math.max(w, Math.floor(cw / 2));
+        c.height = Math.max(h, Math.floor(ch / 2));
+        const cx = c.getContext('2d');
+        cx.imageSmoothingEnabled = true;
+        cx.imageSmoothingQuality = 'high';
+        cx.drawImage(source, 0, 0, c.width, c.height);
+        source = c;
+        cw = c.width;
+        ch = c.height;
+      }
+      const out = document.createElement('canvas');
+      out.width = w;
+      out.height = h;
+      const ox = out.getContext('2d', { willReadFrequently: true });
+      ox.imageSmoothingEnabled = true;
+      ox.imageSmoothingQuality = 'high';
+      ox.drawImage(source, 0, 0, w, h);
+      return { data: ox.getImageData(0, 0, w, h).data, w, h };
+    };
+
+    function flatDrawCanvas() {
+      const cv = document.getElementById('flat-edit-canvas');
+      const g = flatRt.grid;
+      if (!cv || !g) return;
+      if (cv.width !== g.gw || cv.height !== g.gh) {
+        cv.width = g.gw;
+        cv.height = g.gh;
+      }
+      const ctx = cv.getContext('2d');
+      const im = ctx.createImageData(g.gw, g.gh);
+      const cols = FLAT_TARGETS.map(t => hexToRgb(state.slots[state.assignments[t]]));
+      for (let y = 0; y < g.gh; y++) {
+        for (let x = 0; x < g.gw; x++) {
+          const i = y * g.gw + x;
+          const l = g.labels[i];
+          let c;
+          if (l >= 0) c = cols[l];
+          else c = (((x >> 2) + (y >> 2)) & 1) ? [28, 34, 46] : [36, 43, 58];
+          im.data[i * 4] = c[0];
+          im.data[i * 4 + 1] = c[1];
+          im.data[i * 4 + 2] = c[2];
+          im.data[i * 4 + 3] = 255;
+        }
+      }
+      ctx.putImageData(im, 0, 0);
+    }
+
+    function flatSyncPanel() {
+      const f = state.flat;
+      document.querySelectorAll('.flat-src-btn').forEach(b => {
+        b.className = b.dataset.flatSource === f.source ? FLAT_SRC_ON : FLAT_SRC_OFF;
+      });
+      const show = (id, on) => document.getElementById(id).classList.toggle('hidden', !on);
+      const photo = f.source === 'photo';
+      show('flat-photo-box', photo);
+      show('flat-star-box', f.source === 'star');
+      show('flat-poly-box', f.source === 'polygon');
+      show('flat-border-box', !photo);
+      show('flat-cutout-box', photo && f.mode === 'cutout');
+      show('flat-tone-box', photo && f.mode === 'tone');
+      show('flat-thr-box', photo && f.mode === 'tone' && f.colors === 1);
+      show('flat-smooth-box', photo);
+      show('flat-eyelet-box', f.eyelet);
+      show('flat-tol-box', f.removeBg);
+      document.querySelectorAll('.flat-mode-btn').forEach(b => {
+        b.className = b.dataset.flatMode === f.mode ? FLAT_TOOL_ON : FLAT_TOOL_OFF;
+      });
+      document.querySelectorAll('.flat-tool-btn').forEach(b => {
+        b.className = b.dataset.flatTool === flatRt.tool ? FLAT_TOOL_ON : FLAT_TOOL_OFF;
+      });
+      document.querySelectorAll('.flat-color-btn').forEach(b => {
+        const l = parseInt(b.dataset.flatColor, 10);
+        b.style.background = state.slots[state.assignments[FLAT_TARGETS[l]]];
+        b.className = 'flat-color-btn w-10 h-10 rounded-full transition ' +
+          ((flatRt.tool !== 'erase' && flatRt.color === l) ? 'border-2 border-white scale-110 shadow' : 'border border-slate-600 opacity-80');
+      });
+      const name = document.getElementById('flat-file-name');
+      if (name) name.textContent = flatRt.img ? `Foto: ${flatRt.imgName}` : 'Noch kein Foto gewählt';
+    }
+
+    /** Wird nach jedem Neuaufbau aufgerufen: Bild, Status und Knöpfe auffrischen */
+    function flatAfterBuild() {
+      if (state.shape !== 'flat') return;
+      flatDrawCanvas();
+      flatSyncPanel();
+      const st = document.getElementById('flat-status');
+      if (st) {
+        st.textContent = flatRt.status;
+        st.className = flatRt.statusWarn
+          ? 'text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/20 px-3 py-2 rounded-xl'
+          : 'text-[11px] text-sky-300 bg-sky-500/10 border border-sky-500/20 px-3 py-2 rounded-xl';
+      }
+    }
+
+    function flatLoadFile(file) {
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        if (flatRt.imgUrl) URL.revokeObjectURL(flatRt.imgUrl);
+        flatRt.imgUrl = url;
+        flatRt.img = img;
+        flatRt.imgName = file.name || 'Bild';
+        flatRt.imgVersion++;
+        state.flat.source = 'photo';
+        rebuildModelNow();
+        showToast('Foto geladen. Prüfe unten das Ergebnis und stelle Farben und Hintergrund ein.');
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        showToast('Dieses Bild konnte nicht gelesen werden. Nimm am besten ein JPG oder PNG.', 'warn');
+      };
+      img.src = url;
+    }
+
+    document.getElementById('flat-file').addEventListener('change', (e) => {
+      flatLoadFile(e.target.files && e.target.files[0]);
+      e.target.value = '';
+    });
+
+    document.querySelectorAll('.flat-src-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.flat.source = btn.dataset.flatSource;
+        flatSyncPanel();
+        rebuildModelNow();
+      });
+    });
+
+    document.querySelectorAll('.flat-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.flat.mode = btn.dataset.flatMode;
+        flatSyncPanel();
+        rebuildModel();
+      });
+    });
+
+    bindRange('flat-star-points', 'val-flat-star-points', state.flat, 'starPoints', '');
+    bindRange('flat-star-inner', 'val-flat-star-inner', state.flat, 'starInner', ' %');
+    bindRange('flat-poly-n', 'val-flat-poly-n', state.flat, 'polyN', '');
+    bindRange('flat-border-mm', 'val-flat-border-mm', state.flat, 'borderMm');
+    bindRange('flat-colors', 'val-flat-colors', state.flat, 'colors', '');
+    bindRange('flat-tol', 'val-flat-tol', state.flat, 'tol', '');
+    bindRange('flat-thr', 'val-flat-thr', state.flat, 'thr', '');
+    bindRange('flat-width', 'val-flat-width', state.flat, 'width');
+    bindRange('flat-base', 'val-flat-base', state.flat, 'baseThick');
+    bindRange('flat-layer', 'val-flat-layer', state.flat, 'layerThick');
+    bindRange('flat-res', 'val-flat-res', state.flat, 'res', '');
+    bindRange('flat-smooth', 'val-flat-smooth', state.flat, 'smooth', '', v => (v === 0 ? 'aus' : String(v)));
+    bindRange('flat-round', 'val-flat-round', state.flat, 'round', '', v => (v === 0 ? 'eckig' : (v === 1 ? 'leicht' : 'weich')));
+    bindRange('flat-minarea', 'val-flat-minarea', state.flat, 'minArea', '', v => (v === 0 ? 'aus' : `ab ${v} Zellen`));
+    bindRange('flat-eyelet-x', 'val-flat-eyelet-x', state.flat, 'eyeletX', ' %');
+    bindRange('flat-eyelet-r', 'val-flat-eyelet-r', state.flat, 'eyeletR');
+
+    document.getElementById('flat-colors').addEventListener('input', flatSyncPanel);
+
+    [['flat-border', 'border'], ['flat-remove-bg', 'removeBg'], ['flat-invert', 'invert'], ['flat-eyelet', 'eyelet']].forEach(([id, prop]) => {
+      document.getElementById(id).addEventListener('change', (e) => {
+        state.flat[prop] = e.target.checked;
+        flatSyncPanel();
+        rebuildModel();
+      });
+    });
+
+    // --- Bearbeiten im Bild: Pinsel, Füllen, Radierer ---
+    function flatCellAt(ev) {
+      const cv = document.getElementById('flat-edit-canvas');
+      const g = flatRt.grid;
+      const r = cv.getBoundingClientRect();
+      return {
+        x: (ev.clientX - r.left) / r.width * g.gw,
+        y: (ev.clientY - r.top) / r.height * g.gh,
+      };
+    }
+
+    function flatPushUndo() {
+      flatRt.undo.push(new Int8Array(flatRt.edit));
+      if (flatRt.undo.length > 15) flatRt.undo.shift();
+    }
+
+    function flatEditChanged(rebuild3D) {
+      flatRt.editVersion++;
+      flatBuildFinal(flatRt.proc);
+      flatDrawCanvas();
+      if (rebuild3D) rebuildModel();
+    }
+
+    function flatFillAt(cx, cy) {
+      const g = flatRt.grid;
+      const x0 = Math.floor(cx);
+      const y0 = Math.floor(cy);
+      if (x0 < 0 || y0 < 0 || x0 >= g.gw || y0 >= g.gh) return;
+      const target = g.labels[y0 * g.gw + x0];
+      if (target < 0) {
+        showToast('Zum Füllen tippe auf eine bunte Fläche, nicht auf den leeren Hintergrund.', 'warn');
+        return;
+      }
+      if (target === flatRt.color) return;
+      flatPushUndo();
+      const stack = [y0 * g.gw + x0];
+      const seen = new Uint8Array(g.gw * g.gh);
+      seen[stack[0]] = 1;
+      while (stack.length) {
+        const i = stack.pop();
+        flatRt.edit[i] = flatRt.color;
+        const x = i % g.gw;
+        const y = (i / g.gw) | 0;
+        const nb = [];
+        if (x > 0) nb.push(i - 1);
+        if (x < g.gw - 1) nb.push(i + 1);
+        if (y > 0) nb.push(i - g.gw);
+        if (y < g.gh - 1) nb.push(i + g.gw);
+        for (const j of nb) {
+          if (!seen[j] && g.labels[j] === target) { seen[j] = 1; stack.push(j); }
+        }
+      }
+      flatEditChanged(true);
+    }
+
+    (function setupFlatCanvas() {
+      const cv = document.getElementById('flat-edit-canvas');
+      let drawing = false;
+      let last = null;
+      const stampAt = (p) => {
+        const g = flatRt.grid;
+        const value = flatRt.tool === 'erase' ? -1 : flatRt.color;
+        if (last) {
+          const dx = p.x - last.x;
+          const dy = p.y - last.y;
+          const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(1, flatRt.brush * 0.5)));
+          for (let s = 1; s <= steps; s++) {
+            stampDisc(flatRt.edit, g.gw, g.gh, last.x + dx * s / steps, last.y + dy * s / steps, flatRt.brush, value, false);
+          }
+        } else {
+          stampDisc(flatRt.edit, g.gw, g.gh, p.x, p.y, flatRt.brush, value, false);
+        }
+        last = p;
+        flatEditChanged(false);
+      };
+      cv.addEventListener('pointerdown', (ev) => {
+        if (!flatRt.grid || !flatRt.edit) return;
+        ev.preventDefault();
+        const p = flatCellAt(ev);
+        if (flatRt.tool === 'fill') {
+          flatFillAt(p.x, p.y);
+          return;
+        }
+        cv.setPointerCapture(ev.pointerId);
+        drawing = true;
+        last = null;
+        flatPushUndo();
+        stampAt(p);
+      });
+      cv.addEventListener('pointermove', (ev) => {
+        if (!drawing) return;
+        ev.preventDefault();
+        stampAt(flatCellAt(ev));
+      });
+      const stop = () => {
+        if (!drawing) return;
+        drawing = false;
+        last = null;
+        rebuildModel();
+      };
+      cv.addEventListener('pointerup', stop);
+      cv.addEventListener('pointercancel', stop);
+    })();
+
+    document.querySelectorAll('.flat-color-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        flatRt.color = parseInt(btn.dataset.flatColor, 10);
+        if (flatRt.tool === 'erase') flatRt.tool = 'paint';
+        flatSyncPanel();
+      });
+    });
+
+    document.querySelectorAll('.flat-tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        flatRt.tool = btn.dataset.flatTool;
+        flatSyncPanel();
+      });
+    });
+
+    document.getElementById('flat-brush').addEventListener('input', (e) => {
+      flatRt.brush = parseFloat(e.target.value);
+      document.getElementById('val-flat-brush').textContent = String(flatRt.brush);
+    });
+
+    document.getElementById('flat-undo').addEventListener('click', () => {
+      if (!flatRt.undo.length) {
+        showToast('Nichts zum Rückgängigmachen.', 'warn');
+        return;
+      }
+      flatRt.edit = flatRt.undo.pop();
+      flatEditChanged(true);
+    });
+
+    document.getElementById('flat-reset-edits').addEventListener('click', () => {
+      if (!flatRt.edit) return;
+      flatPushUndo();
+      flatRt.edit.fill(-2);
+      flatEditChanged(true);
+    });
+
+    // Zeilen der Farbzuweisung: je nach Form andere Beschriftung / Sichtbarkeit
+    const DEFAULT_ROW_TEXT = {
+      body: ['Box-Körper', 'Hauptteil unten'],
+      lid: ['Deckel / Rahmen', 'Liegt druckfertig daneben'],
+      accent: ['Zierstreifen & Initialen', 'Akzentfarbe'],
+      extra: ['Weitere Farbe', ''],
+    };
+    function applyAssignRows(generated) {
+      const flat = generated.flatInfo;
+      const show = flat ? flat.show : {
+        body: true, lid: !!generated.lidGeometry, accent: generated.accentParts.length > 0, extra: false,
+      };
+      FLAT_TARGETS.forEach((t, i) => {
+        document.getElementById(`assign-row-${t}`).classList.toggle('hidden', !show[t]);
+        document.getElementById(`assign-title-${t}`).textContent = flat ? flat.titles[i] : DEFAULT_ROW_TEXT[t][0];
+        document.getElementById(`assign-sub-${t}`).innerHTML = flat ? flat.subs[i] : DEFAULT_ROW_TEXT[t][1];
+      });
+    }
+
+    // Schritt 3: AD5X 4-Farben-Slots & Zuweisung
+    function syncColorSwatches() {
+      document.querySelectorAll('[data-target]').forEach(group => {
+        const target = group.dataset.target;
+        const assignedIdx = state.assignments[target];
+        group.querySelectorAll('.assign-btn').forEach(btn => {
+          const idx = parseInt(btn.dataset.assignSlot, 10);
+          btn.style.background = state.slots[idx];
+          if (idx === assignedIdx) {
+            btn.className = 'assign-btn w-8 h-8 rounded-full border-2 border-white scale-110 transition shadow';
+          } else {
+            btn.className = 'assign-btn w-8 h-8 rounded-full border border-slate-600 opacity-75 hover:opacity-100 transition';
+          }
+        });
+      });
+
+      document.getElementById('dot-export-body').style.background = state.slots[state.assignments.body];
+      document.getElementById('dot-export-lid').style.background = state.slots[state.assignments.lid];
+      document.getElementById('dot-export-accent').style.background = state.slots[state.assignments.accent];
+      document.getElementById('dot-export-extra').style.background = state.slots[state.assignments.extra];
+      flatSyncPanel();
+    }
+
+    document.querySelectorAll('.slot-color-input').forEach(input => {
+      input.addEventListener('input', (e) => {
+        const idx = parseInt(e.target.dataset.slot, 10);
+        state.slots[idx] = e.target.value;
+        document.getElementById(`slot-label-${idx}`).textContent = e.target.value.toUpperCase();
+        syncColorSwatches();
+        rebuildModel();
+      });
+    });
+
+    document.querySelectorAll('.assign-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.parentElement.dataset.target;
+        const slotIdx = parseInt(btn.dataset.assignSlot, 10);
+        state.assignments[target] = slotIdx;
+        syncColorSwatches();
+        rebuildModel();
+      });
+    });
+
+    // Ansichts-Umschalter ("Zusammengebaut" vs. "Druckbereit")
+    const btnAssembled = document.getElementById('view-assembled');
+    const btnPrintbed = document.getElementById('view-printbed');
+    const explodeCtrl = document.getElementById('explode-control');
+
+    btnAssembled.addEventListener('click', () => {
+      state.viewMode = 'assembled';
+      btnAssembled.className = 'view-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-500 text-white shadow transition';
+      btnPrintbed.className = 'view-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+      explodeCtrl.classList.remove('hidden');
+      rebuildModel();
+    });
+
+    btnPrintbed.addEventListener('click', () => {
+      state.viewMode = 'printbed';
+      btnPrintbed.className = 'view-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-500 text-white shadow transition';
+      btnAssembled.className = 'view-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+      explodeCtrl.classList.add('hidden');
+      rebuildModel();
+    });
+
+    document.getElementById('explode-slider').addEventListener('input', (e) => {
+      state.explode = parseFloat(e.target.value);
+      rebuildModel();
+    });
+
+    document.getElementById('btn-reset-camera').addEventListener('click', () => {
+      camera.position.set(115, 115, 145);
+      controls.target.set(0, camTargetY(), 0);
+      controls.update();
+    });
+
+    // =========================================================================
+    // 9. RESPONSIVE CANVAS & RENDER-LOOP
+    // =========================================================================
+    function handleResize() {
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    window.addEventListener('resize', () => {
+      switchMobileTab(state.activeMobileTab);
+      handleResize();
+    });
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(wrapper);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function initApp() {
+      syncColorSwatches();
+      rebuildModelNow();
+      switchMobileTab('preview');
+      handleResize();
+      animate();
+    }
+
+    if (document.readyState === 'complete') {
+      initApp();
+    } else {
+      window.addEventListener('load', initApp);
+    }
+  </script>
+</body>
+</html>
