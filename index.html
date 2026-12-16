@@ -1067,12 +1067,168 @@
 
       </div>
 
+      <!-- TAB 5: SPULEN (Tabelle der benutzten Filamente) -->
+      <div id="tab-panel-spools" class="hidden lg:block space-y-4">
+
+        <section id="sp-form" class="bg-surface-850 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-3">
+          <div>
+            <h2 id="sp-form-title" class="font-semibold text-sm text-white">Neue Spule eintragen</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">So wissen alle, welche Spulen am besten drucken. Alles bleibt in diesem Browser gespeichert.</p>
+          </div>
+
+          <div>
+            <label for="sp-name" class="block text-xs font-medium text-slate-300 mb-1">Spule</label>
+            <input type="text" id="sp-name" maxlength="80" list="sp-name-list" placeholder="z. B. HS PLA 1,75 mm weiß" class="w-full px-3 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <datalist id="sp-name-list">
+              <option value="HS PLA 1,75 mm"></option>
+              <option value="PLA 1,75 mm"></option>
+              <option value="PLA+ 1,75 mm"></option>
+              <option value="Silk PLA 1,75 mm"></option>
+              <option value="Matt PLA 1,75 mm"></option>
+              <option value="PETG 1,75 mm"></option>
+            </datalist>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="sp-shop" class="block text-xs font-medium text-slate-300 mb-1">Gekauft bei</label>
+              <input type="text" id="sp-shop" maxlength="80" placeholder="z. B. Joybuy" class="w-full px-3 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="sp-date" class="block text-xs font-medium text-slate-300 mb-1">Am</label>
+              <input type="date" id="sp-date" class="w-full px-3 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="sp-quality" class="block text-xs font-medium text-slate-300 mb-1">Druckqualität</label>
+              <select id="sp-quality" class="w-full px-3 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                <option value="">– offen –</option>
+                <option>sehr gut</option>
+                <option>gut</option>
+                <option>mittel</option>
+                <option>schlecht</option>
+              </select>
+            </div>
+            <div>
+              <label for="sp-strength" class="block text-xs font-medium text-slate-300 mb-1">Festigkeit</label>
+              <select id="sp-strength" class="w-full px-3 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                <option value="">– offen –</option>
+                <option>hoch</option>
+                <option>mittel</option>
+                <option>niedrig</option>
+              </select>
+            </div>
+            <div>
+              <label for="sp-weight" class="block text-xs font-medium text-slate-300 mb-1">Gewicht (kg)</label>
+              <input type="number" id="sp-weight" min="0" max="99" step="0.05" inputmode="decimal" placeholder="z. B. 1" class="w-full px-3 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <span class="block text-xs font-medium text-slate-300 mb-1">Farbe (optional)</span>
+              <div class="flex items-center gap-2">
+                <input type="color" id="sp-color" value="#ffffff" data-set="" class="w-12 h-[42px] rounded-xl bg-surface-800 border border-slate-700 cursor-pointer p-1" />
+                <button type="button" id="sp-color-clear" class="hidden text-[11px] text-slate-400 underline">entfernen</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label for="sp-note" class="block text-xs font-medium text-slate-300 mb-1">Notiz (optional)</label>
+            <input type="text" id="sp-note" maxlength="300" placeholder="z. B. 220 °C, sehr glatte Oberfläche" class="w-full px-3 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <label class="flex items-center justify-between gap-3 bg-surface-800/60 p-3 rounded-xl border border-slate-700/60 cursor-pointer">
+            <span>
+              <span class="text-xs font-semibold text-slate-200">Favorit</span>
+              <span class="block text-[10px] text-slate-400">Diese Spule empfehlen wir allen</span>
+            </span>
+            <input type="checkbox" id="sp-fav" class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+          </label>
+
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="sp-save" class="flex-1 min-w-[10rem] px-4 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-semibold text-sm transition">Spule speichern</button>
+            <button type="button" id="sp-cancel" class="hidden px-4 py-3 rounded-2xl bg-surface-700 hover:bg-slate-600 text-slate-100 font-semibold text-sm transition">Abbrechen</button>
+            <button type="button" id="sp-delete" class="hidden px-4 py-3 rounded-2xl bg-rose-600/80 hover:bg-rose-500 text-white font-semibold text-sm transition">Löschen</button>
+          </div>
+        </section>
+
+        <section class="bg-surface-850 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-semibold text-sm text-white">Spulen-Tabelle</h2>
+            <span id="sp-summary" class="text-[11px] text-slate-400"></span>
+          </div>
+
+          <button type="button" id="sp-toggle" class="w-full px-4 py-3 rounded-2xl bg-surface-700 hover:bg-slate-600 active:scale-95 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125M12 10.875v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 10.875c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125M13.125 12h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125M20.625 12c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5M12 14.625v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 14.625c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125m0 1.5v-1.5m0 0c0-.621.504-1.125 1.125-1.125m0 0h7.5" /></svg>
+            <span>Vorschau der Tabelle</span>
+          </button>
+
+          <div id="sp-view" class="hidden space-y-3">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="sp-sort" class="block text-xs font-medium text-slate-300 mb-1">Sortieren nach</label>
+                <select id="sp-sort" class="w-full px-3 py-2.5 rounded-2xl bg-surface-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                  <option value="fav">Favoriten zuerst</option>
+                  <option value="quality">Druckqualität</option>
+                  <option value="strength">Festigkeit</option>
+                  <option value="date">Kaufdatum (neu zuerst)</option>
+                  <option value="name">Name A–Z</option>
+                </select>
+              </div>
+              <label class="flex items-center justify-between gap-2 bg-surface-800/60 px-3 rounded-2xl border border-slate-700/60 cursor-pointer self-end h-[42px]">
+                <span class="text-xs font-semibold text-slate-200">Nur Favoriten</span>
+                <input type="checkbox" id="sp-filter-fav" class="w-5 h-5 rounded accent-blue-500 cursor-pointer" />
+              </label>
+            </div>
+            <div id="sp-table-host"></div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="sp-backup" class="flex-1 min-w-[9rem] px-3 py-2.5 rounded-2xl bg-surface-700 hover:bg-slate-600 text-slate-100 font-semibold text-xs transition">Backup teilen / speichern</button>
+              <button type="button" id="sp-import" class="flex-1 min-w-[9rem] px-3 py-2.5 rounded-2xl bg-surface-700 hover:bg-slate-600 text-slate-100 font-semibold text-xs transition">Backup laden</button>
+              <button type="button" id="sp-csv" class="flex-1 min-w-[9rem] px-3 py-2.5 rounded-2xl bg-surface-700 hover:bg-slate-600 text-slate-100 font-semibold text-xs transition">Als CSV (Excel)</button>
+            </div>
+            <input type="file" id="sp-import-file" accept=".json,application/json" class="hidden" />
+            <p class="text-[10px] text-slate-500">Mit dem Backup schickt ihr die Tabelle weiter. Wer die Datei lädt, bekommt alle Spulen dazu, nichts wird überschrieben.</p>
+          </div>
+        </section>
+
+        <section class="bg-surface-850 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-2">
+          <h2 class="font-semibold text-sm text-white">Was bedeuten die Bezeichnungen?</h2>
+          <details class="bg-surface-800/60 rounded-xl border border-slate-700/60 p-3">
+            <summary class="text-xs font-semibold text-slate-100 cursor-pointer">PLA</summary>
+            <p class="text-[11px] text-slate-300 mt-1.5">Das Standard-Filament aus pflanzlichen Rohstoffen. Leicht zu drucken, wenig Verzug, geruchsarm. Dafür weniger hitzebeständig und eher spröde.</p>
+          </details>
+          <details class="bg-surface-800/60 rounded-xl border border-slate-700/60 p-3">
+            <summary class="text-xs font-semibold text-slate-100 cursor-pointer">PLA+ / PLA Pro</summary>
+            <p class="text-[11px] text-slate-300 mt-1.5">Verbessertes PLA, meist etwas zäher und weniger spröde. Das Rezept ist bei jeder Marke anders, die genauen Werte stehen im Datenblatt.</p>
+          </details>
+          <details class="bg-surface-800/60 rounded-xl border border-slate-700/60 p-3">
+            <summary class="text-xs font-semibold text-slate-100 cursor-pointer">HS PLA (High Speed)</summary>
+            <p class="text-[11px] text-slate-300 mt-1.5">PLA für schnelle Drucker wie den AD5X: fließt gut und erstarrt schnell. Laut Flashforge sind Geschwindigkeiten bis 350 mm/s möglich (Düse 190–240 °C). Die Biegefestigkeit liegt laut Hersteller bei etwa 70–80 MPa, bei normalem PLA bei etwa 69–75 MPa.</p>
+          </details>
+          <details class="bg-surface-800/60 rounded-xl border border-slate-700/60 p-3">
+            <summary class="text-xs font-semibold text-slate-100 cursor-pointer">Silk PLA</summary>
+            <p class="text-[11px] text-slate-300 mt-1.5">PLA mit seidig glänzender, metallischer Optik. Meist etwas langsamer zu drucken und oft weniger fest. Schön für Deko und Geschenke.</p>
+          </details>
+          <details class="bg-surface-800/60 rounded-xl border border-slate-700/60 p-3">
+            <summary class="text-xs font-semibold text-slate-100 cursor-pointer">Matt PLA</summary>
+            <p class="text-[11px] text-slate-300 mt-1.5">PLA mit matter Oberfläche. Versteckt Schichtlinien und Fingerabdrücke.</p>
+          </details>
+          <details class="bg-surface-800/60 rounded-xl border border-slate-700/60 p-3">
+            <summary class="text-xs font-semibold text-slate-100 cursor-pointer">PETG / HS PETG</summary>
+            <p class="text-[11px] text-slate-300 mt-1.5">Ein anderer Kunststoff, kein PLA. Zäher und wärmebeständiger, neigt aber zum Fadenziehen und braucht höhere Temperaturen.</p>
+          </details>
+          <details class="bg-surface-800/60 rounded-xl border border-slate-700/60 p-3">
+            <summary class="text-xs font-semibold text-slate-100 cursor-pointer">Worauf beim Kauf achten?</summary>
+            <p class="text-[11px] text-slate-300 mt-1.5">Durchmesser 1,75 mm, meist 1 kg pro Spule, und das Nabenloch muss auf den IFS-Halter passen (ca. 52–58 mm). Die Angaben zu HS PLA stammen von Flashforge, der Rest ist grobe Orientierung.</p>
+          </details>
+        </section>
+
+      </div>
+
     </aside>
   </div>
 
   <!-- UNTERE MOBILE TAB-NAVIGATION (Nur auf Smartphone/Tablet unter lg sichtbar) -->
   <nav class="lg:hidden shrink-0 bg-surface-900/95 backdrop-blur-md border-t border-slate-800 px-2 pt-1.5 pb-safe z-30">
-    <div class="grid grid-cols-4 gap-1">
+    <div class="grid grid-cols-5 gap-0.5">
       <button type="button" data-mobile-tab="preview" class="mobile-tab-btn active flex flex-col items-center justify-center py-1.5 rounded-xl text-blue-400 bg-blue-500/10 transition">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
@@ -1100,6 +1256,13 @@
         </svg>
         <span class="text-[11px] font-medium">Drucken</span>
       </button>
+
+      <button type="button" data-mobile-tab="spools" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2.6" /><path stroke-linecap="round" d="M12 3.5v6M12 14.5v6" />
+        </svg>
+        <span class="text-[11px] font-medium">Spulen</span>
+      </button>
     </div>
   </nav>
 
@@ -1116,7 +1279,7 @@
     const state = {
       shape: 'oval_box', // 'oval_box' | 'rect_box' | 'name_tag'
       viewMode: 'assembled', // 'assembled' | 'printbed'
-      activeMobileTab: 'preview', // 'preview' | 'customize' | 'colors' | 'print'
+      activeMobileTab: 'preview', // 'preview' | 'customize' | 'colors' | 'print' | 'spools'
       explode: 12, // mm Anhebung des Deckels in der Vorschau
 
       // AD5X 4-Farben-Magazine
@@ -3311,6 +3474,389 @@ ${assemblyNode}
     });
 
     // =========================================================================
+    // SPULEN-TABELLE (Reiter "Spulen"): Liste der benutzten Filament-Spulen
+    // Wird erst beim Druck auf "Vorschau" gezeichnet und nur neu gezeichnet,
+    // wenn sich Daten, Filter oder Sortierung ändern (nie beim Scrollen).
+    // =========================================================================
+    const SPOOL_KEY = 'ad5x_spulen_v1';
+    const SPOOL_QUALITY = ['sehr gut', 'gut', 'mittel', 'schlecht'];
+    const SPOOL_STRENGTH = ['hoch', 'mittel', 'niedrig'];
+    const SPOOL_BADGE = {
+      'sehr gut': 'bg-emerald-500/20 text-emerald-300',
+      'gut': 'bg-sky-500/20 text-sky-300',
+      'mittel': 'bg-amber-500/20 text-amber-300',
+      'schlecht': 'bg-rose-500/20 text-rose-300',
+      'hoch': 'bg-emerald-500/20 text-emerald-300',
+      'niedrig': 'bg-rose-500/20 text-rose-300',
+    };
+
+    const spoolState = { list: [], visible: false, dirty: true, queued: false, editId: null, memoryOnly: false };
+
+    function spoolClean(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const name = String(raw.name || '').trim().slice(0, 80);
+      if (!name) return null;
+      const num = Number(raw.weight);
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || '')) ? String(raw.date) : '';
+      const color = /^#[0-9a-fA-F]{6}$/.test(String(raw.color || '')) ? String(raw.color).toLowerCase() : '';
+      return {
+        id: String(raw.id || ('s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6))),
+        name,
+        shop: String(raw.shop || '').trim().slice(0, 80),
+        date,
+        quality: SPOOL_QUALITY.includes(raw.quality) ? raw.quality : '',
+        strength: SPOOL_STRENGTH.includes(raw.strength) ? raw.strength : '',
+        weight: Number.isFinite(num) && num > 0 && raw.weight !== '' && raw.weight !== null ? Math.min(num, 99) : null,
+        fav: raw.fav === true || raw.fav === 'ja',
+        color,
+        note: String(raw.note || '').trim().slice(0, 300),
+      };
+    }
+
+    function spoolLoad() {
+      try {
+        const txt = window.localStorage.getItem(SPOOL_KEY);
+        if (!txt) return [];
+        const arr = JSON.parse(txt);
+        return Array.isArray(arr) ? arr.map(spoolClean).filter(Boolean) : [];
+      } catch (e) {
+        spoolState.memoryOnly = true;
+        return [];
+      }
+    }
+
+    function spoolSave() {
+      try {
+        window.localStorage.setItem(SPOOL_KEY, JSON.stringify(spoolState.list));
+      } catch (e) {
+        if (!spoolState.memoryOnly) {
+          spoolState.memoryOnly = true;
+          showToast('Speichern im Browser ist hier nicht möglich. Bitte zusätzlich ein Backup speichern.', 'warn');
+        }
+      }
+    }
+
+    function spoolFmtDate(iso) {
+      if (!iso) return '–';
+      const p = iso.split('-');
+      return `${p[2]}.${p[1]}.${p[0]}`;
+    }
+
+    function spoolFmtWeight(w) {
+      if (w === null || w === undefined) return '–';
+      return `${w.toLocaleString('de-DE', { maximumFractionDigits: 2 })} kg`;
+    }
+
+    function spoolSorted() {
+      const only = document.getElementById('sp-filter-fav').checked;
+      const mode = document.getElementById('sp-sort').value;
+      const q = (v, arr) => (v ? arr.indexOf(v) : 99);
+      let rows = spoolState.list.filter(s => !only || s.fav);
+      const byName = (a, b) => a.name.localeCompare(b.name, 'de');
+      const cmp = {
+        fav: (a, b) => (Number(b.fav) - Number(a.fav)) || byName(a, b),
+        name: byName,
+        quality: (a, b) => (q(a.quality, SPOOL_QUALITY) - q(b.quality, SPOOL_QUALITY)) || byName(a, b),
+        strength: (a, b) => (q(a.strength, SPOOL_STRENGTH) - q(b.strength, SPOOL_STRENGTH)) || byName(a, b),
+        date: (a, b) => (b.date || '').localeCompare(a.date || '') || byName(a, b),
+      }[mode] || byName;
+      rows = rows.slice().sort(cmp);
+      return rows;
+    }
+
+    function spoolEl(tag, cls, text) {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+
+    function spoolRender() {
+      spoolState.dirty = false;
+      const host = document.getElementById('sp-table-host');
+      const rows = spoolSorted();
+      const favs = spoolState.list.filter(s => s.fav).length;
+      document.getElementById('sp-summary').textContent =
+        `${spoolState.list.length} Spule${spoolState.list.length === 1 ? '' : 'n'} · ${favs} Favorit${favs === 1 ? '' : 'en'}`;
+      host.textContent = '';
+
+      if (!rows.length) {
+        host.appendChild(spoolEl('p', 'text-xs text-slate-400 py-3',
+          spoolState.list.length ? 'Keine Spule passt zum Filter.' : 'Noch keine Spule eingetragen. Trag oben die erste ein.'));
+        return;
+      }
+
+      const wrap = spoolEl('div', 'overflow-x-auto rounded-xl border border-slate-700/70');
+      const table = spoolEl('table', 'w-full text-xs text-left border-collapse');
+      const head = spoolEl('thead', 'bg-surface-800 text-slate-300');
+      const hr = spoolEl('tr');
+      ['Spule', 'Favorit', 'Druckqualität', 'Festigkeit', 'Gekauft bei', 'Am', 'Gewicht', ''].forEach((h, i) => {
+        const th = spoolEl('th', 'px-2.5 py-2 font-semibold whitespace-nowrap' + (i === 0 ? ' sticky left-0 bg-surface-800 z-[1]' : ''), h);
+        hr.appendChild(th);
+      });
+      head.appendChild(hr);
+      table.appendChild(head);
+
+      const body = spoolEl('tbody');
+      const frag = document.createDocumentFragment();
+      rows.forEach(s => {
+        const tr = spoolEl('tr', 'border-t border-slate-800/80 align-top');
+
+        const tdName = spoolEl('td', 'px-2.5 py-2 sticky left-0 bg-surface-850 z-[1] min-w-[9.5rem]');
+        const line = spoolEl('div', 'flex items-center gap-1.5');
+        if (s.color) {
+          const dot = spoolEl('span', 'w-3.5 h-3.5 shrink-0 rounded-full border border-white/30');
+          dot.style.background = s.color;
+          line.appendChild(dot);
+        }
+        line.appendChild(spoolEl('span', 'font-semibold text-white', s.name));
+        tdName.appendChild(line);
+        if (s.note) tdName.appendChild(spoolEl('div', 'text-[10px] text-slate-400 mt-0.5 max-w-[11rem]', s.note));
+        tr.appendChild(tdName);
+
+        const tdFav = spoolEl('td', 'px-2.5 py-2 whitespace-nowrap');
+        tdFav.appendChild(spoolEl('span', 'px-2 py-0.5 rounded-full font-semibold ' +
+          (s.fav ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-700/50 text-slate-400'), s.fav ? '★ ja' : 'nein'));
+        tr.appendChild(tdFav);
+
+        [s.quality, s.strength].forEach(v => {
+          const td = spoolEl('td', 'px-2.5 py-2 whitespace-nowrap');
+          if (v) td.appendChild(spoolEl('span', 'px-2 py-0.5 rounded-full font-medium ' + (SPOOL_BADGE[v] || ''), v));
+          else td.textContent = '–';
+          tr.appendChild(td);
+        });
+
+        tr.appendChild(spoolEl('td', 'px-2.5 py-2 whitespace-nowrap text-slate-300', s.shop || '–'));
+        tr.appendChild(spoolEl('td', 'px-2.5 py-2 whitespace-nowrap text-slate-300', spoolFmtDate(s.date)));
+        tr.appendChild(spoolEl('td', 'px-2.5 py-2 whitespace-nowrap text-slate-300', spoolFmtWeight(s.weight)));
+
+        const tdAct = spoolEl('td', 'px-2.5 py-2');
+        const btn = spoolEl('button', 'px-2.5 py-1 rounded-lg bg-surface-700 hover:bg-slate-600 text-slate-100 font-semibold', 'Ändern');
+        btn.type = 'button';
+        btn.dataset.spoolEdit = s.id;
+        tdAct.appendChild(btn);
+        tr.appendChild(tdAct);
+
+        frag.appendChild(tr);
+      });
+      body.appendChild(frag);
+      table.appendChild(body);
+      wrap.appendChild(table);
+      host.appendChild(wrap);
+    }
+
+    function spoolRequestRender() {
+      if (!spoolState.visible) { spoolState.dirty = true; return; }
+      if (spoolState.queued) return;
+      spoolState.queued = true;
+      requestAnimationFrame(() => { spoolState.queued = false; spoolRender(); });
+    }
+
+    function spoolUpdateToggle() {
+      const btn = document.getElementById('sp-toggle');
+      const n = spoolState.list.length;
+      btn.querySelector('span').textContent = spoolState.visible
+        ? 'Tabelle ausblenden'
+        : `Vorschau der Tabelle (${n})`;
+    }
+
+    function spoolSetVisible(v) {
+      spoolState.visible = v;
+      document.getElementById('sp-view').classList.toggle('hidden', !v);
+      if (v && spoolState.dirty) spoolRender();
+      spoolUpdateToggle();
+    }
+
+    function spoolFormClear() {
+      spoolState.editId = null;
+      ['sp-name', 'sp-shop', 'sp-date', 'sp-weight', 'sp-note'].forEach(id => { document.getElementById(id).value = ''; });
+      document.getElementById('sp-quality').value = '';
+      document.getElementById('sp-strength').value = '';
+      document.getElementById('sp-fav').checked = false;
+      const col = document.getElementById('sp-color');
+      col.value = '#ffffff';
+      col.dataset.set = '';
+      document.getElementById('sp-color-clear').classList.add('hidden');
+      document.getElementById('sp-save').textContent = 'Spule speichern';
+      document.getElementById('sp-cancel').classList.add('hidden');
+      document.getElementById('sp-delete').classList.add('hidden');
+      document.getElementById('sp-form-title').textContent = 'Neue Spule eintragen';
+    }
+
+    function spoolFormFill(s) {
+      spoolState.editId = s.id;
+      document.getElementById('sp-name').value = s.name;
+      document.getElementById('sp-shop').value = s.shop;
+      document.getElementById('sp-date').value = s.date;
+      document.getElementById('sp-weight').value = s.weight === null ? '' : String(s.weight);
+      document.getElementById('sp-note').value = s.note;
+      document.getElementById('sp-quality').value = s.quality;
+      document.getElementById('sp-strength').value = s.strength;
+      document.getElementById('sp-fav').checked = s.fav;
+      const col = document.getElementById('sp-color');
+      col.value = s.color || '#ffffff';
+      col.dataset.set = s.color ? '1' : '';
+      document.getElementById('sp-color-clear').classList.toggle('hidden', !s.color);
+      document.getElementById('sp-save').textContent = 'Änderung speichern';
+      document.getElementById('sp-cancel').classList.remove('hidden');
+      document.getElementById('sp-delete').classList.remove('hidden');
+      document.getElementById('sp-form-title').textContent = 'Spule ändern';
+    }
+
+    function spoolFromForm() {
+      const col = document.getElementById('sp-color');
+      return spoolClean({
+        id: spoolState.editId || undefined,
+        name: document.getElementById('sp-name').value,
+        shop: document.getElementById('sp-shop').value,
+        date: document.getElementById('sp-date').value,
+        weight: document.getElementById('sp-weight').value.replace(',', '.'),
+        quality: document.getElementById('sp-quality').value,
+        strength: document.getElementById('sp-strength').value,
+        fav: document.getElementById('sp-fav').checked,
+        color: col.dataset.set ? col.value : '',
+        note: document.getElementById('sp-note').value,
+      });
+    }
+
+    document.getElementById('sp-color').addEventListener('input', (e) => {
+      e.target.dataset.set = '1';
+      document.getElementById('sp-color-clear').classList.remove('hidden');
+    });
+    document.getElementById('sp-color-clear').addEventListener('click', () => {
+      const col = document.getElementById('sp-color');
+      col.value = '#ffffff';
+      col.dataset.set = '';
+      document.getElementById('sp-color-clear').classList.add('hidden');
+    });
+
+    document.getElementById('sp-save').addEventListener('click', () => {
+      const nameEl = document.getElementById('sp-name');
+      const item = spoolFromForm();
+      if (!item) {
+        showToast('Bitte zuerst einen Namen eintragen, z. B. „HS PLA 1,75 mm weiß“.', 'warn');
+        nameEl.focus();
+        return;
+      }
+      const idx = spoolState.list.findIndex(s => s.id === item.id);
+      if (idx >= 0) spoolState.list[idx] = item; else spoolState.list.push(item);
+      spoolSave();
+      spoolFormClear();
+      spoolUpdateToggle();
+      spoolRequestRender();
+      showToast(idx >= 0 ? 'Spule geändert.' : 'Spule gespeichert.');
+    });
+
+    document.getElementById('sp-cancel').addEventListener('click', spoolFormClear);
+
+    document.getElementById('sp-delete').addEventListener('click', () => {
+      if (!spoolState.editId) return;
+      if (!window.confirm('Diese Spule wirklich aus der Tabelle löschen?')) return;
+      spoolState.list = spoolState.list.filter(s => s.id !== spoolState.editId);
+      spoolSave();
+      spoolFormClear();
+      spoolUpdateToggle();
+      spoolRequestRender();
+      showToast('Spule gelöscht.');
+    });
+
+    document.getElementById('sp-toggle').addEventListener('click', () => spoolSetVisible(!spoolState.visible));
+
+    document.getElementById('sp-table-host').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-spool-edit]');
+      if (!btn) return;
+      const s = spoolState.list.find(x => x.id === btn.dataset.spoolEdit);
+      if (!s) return;
+      spoolFormFill(s);
+      document.getElementById('sp-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    ['sp-filter-fav', 'sp-sort'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => { spoolState.dirty = true; spoolRequestRender(); });
+    });
+
+    function spoolDownload(name, text, mime) {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function spoolCsvCell(v) {
+      let t = String(v === null || v === undefined ? '' : v);
+      if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+      return '"' + t.replace(/"/g, '""') + '"';
+    }
+
+    document.getElementById('sp-csv').addEventListener('click', () => {
+      if (!spoolState.list.length) { showToast('Die Tabelle ist noch leer.', 'warn'); return; }
+      const head = ['Spule', 'Favorit', 'Druckqualität', 'Festigkeit', 'Gekauft bei', 'Am', 'Gewicht (kg)', 'Farbe', 'Notizen'];
+      const lines = [head.map(spoolCsvCell).join(';')];
+      spoolState.list.slice().sort((a, b) => (Number(b.fav) - Number(a.fav)) || a.name.localeCompare(b.name, 'de')).forEach(s => {
+        lines.push([s.name, s.fav ? 'ja' : 'nein', s.quality, s.strength, s.shop, spoolFmtDate(s.date).replace('–', ''),
+          s.weight === null ? '' : String(s.weight).replace('.', ','), s.color, s.note].map(spoolCsvCell).join(';'));
+      });
+      spoolDownload('AD5X_Spulen.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+      showToast('Tabelle als CSV gespeichert (öffnet in Excel und Google Tabellen).');
+    });
+
+    document.getElementById('sp-backup').addEventListener('click', async () => {
+      if (!spoolState.list.length) { showToast('Die Tabelle ist noch leer.', 'warn'); return; }
+      const text = JSON.stringify({ app: 'AD5X Studio', typ: 'spulen', version: 1, spulen: spoolState.list }, null, 1);
+      try {
+        const file = new File([text], 'AD5X_Spulen.json', { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'AD5X Spulen' });
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+      spoolDownload('AD5X_Spulen.json', text, 'application/json');
+      showToast('Backup gespeichert. Schick die Datei weiter, dann kann sie jeder mit „Backup laden“ öffnen.');
+    });
+
+    document.getElementById('sp-import').addEventListener('click', () => document.getElementById('sp-import-file').click());
+    document.getElementById('sp-import-file').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        const arr = Array.isArray(data) ? data : data && Array.isArray(data.spulen) ? data.spulen : null;
+        if (!arr) throw new Error('format');
+        const key = s => [s.name, s.shop, s.date].join('|').toLowerCase();
+        const known = new Set(spoolState.list.map(key));
+        let added = 0;
+        arr.map(spoolClean).filter(Boolean).forEach(s => {
+          if (known.has(key(s))) return;
+          known.add(key(s));
+          if (spoolState.list.some(x => x.id === s.id)) s.id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+          spoolState.list.push(s);
+          added++;
+        });
+        spoolSave();
+        spoolUpdateToggle();
+        spoolRequestRender();
+        showToast(added ? `${added} Spule${added === 1 ? '' : 'n'} hinzugefügt.` : 'Nichts Neues in der Datei.', added ? 'success' : 'warn');
+      } catch (err) {
+        showToast('Die Datei konnte nicht gelesen werden. Es muss ein Spulen-Backup (.json) sein.', 'warn');
+      }
+    });
+
+    function spoolInit() {
+      spoolState.list = spoolLoad();
+      spoolFormClear();
+      spoolUpdateToggle();
+    }
+    spoolInit();
+
+    // =========================================================================
     // 8. UI EVENT-LISTENER & MOBILE TAB-NAVIGATION
     // =========================================================================
 
@@ -3322,6 +3868,7 @@ ${assemblyNode}
         customize: document.getElementById('tab-panel-customize'),
         colors: document.getElementById('tab-panel-colors'),
         print: document.getElementById('tab-panel-print'),
+        spools: document.getElementById('tab-panel-spools'),
       };
 
       const isDesktop = window.innerWidth >= 1024;
